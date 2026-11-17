@@ -21,7 +21,6 @@ import android.content.pm.PackageManager
 import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.location.Location
 import android.media.tv.TvContract
 import android.os.Build
 import android.os.Bundle
@@ -46,7 +45,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.net.toUri
-import androidx.core.text.isDigitsOnly
 import androidx.core.view.isNotEmpty
 import androidx.leanback.widget.BaseGridView
 import androidx.leanback.widget.OnChildViewHolderSelectedListener
@@ -55,7 +53,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.firetv.leanbacklauncher.apps.AppInfoActivity
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
-import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.getWeatherApiKey
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowType
 import com.amazon.tv.firetv.tvrecommendations.NotificationListenerMonitor
 import com.amazon.tv.leanbacklauncher.SearchOrbView.SearchLaunchListener
@@ -76,6 +73,8 @@ import com.amazon.tv.leanbacklauncher.apps.BannerView
 import com.amazon.tv.leanbacklauncher.apps.OnEditModeChangedListener
 import com.amazon.tv.leanbacklauncher.clock.ClockView
 import com.amazon.tv.leanbacklauncher.logging.LeanbackLauncherEventLogger
+import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
+import com.amazon.tv.leanbacklauncher.integrations.OpenMeteo
 import com.amazon.tv.leanbacklauncher.notifications.HomeScreenView
 import com.amazon.tv.leanbacklauncher.notifications.NotificationCardView
 import com.amazon.tv.leanbacklauncher.notifications.NotificationRowView
@@ -94,25 +93,17 @@ import com.amazon.tv.leanbacklauncher.wallpaper.LauncherWallpaper
 import com.amazon.tv.leanbacklauncher.wallpaper.WallpaperInstaller
 import com.amazon.tv.leanbacklauncher.widget.EditModeView
 import com.amazon.tv.leanbacklauncher.widget.EditModeView.OnEditModeUninstallPressedListener
-import com.google.gson.GsonBuilder
-import de.interaapps.localweather.LocalWeather
-import de.interaapps.localweather.Weather
-import de.interaapps.localweather.utils.Lang
-import de.interaapps.localweather.utils.LocationFailedEnum
-import de.interaapps.localweather.utils.Units
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.io.FileDescriptor
 import java.io.PrintWriter
 import java.lang.String.format
 import java.lang.ref.WeakReference
-import java.net.URL
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
@@ -127,7 +118,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         private const val FIRST_POSITION = 0
         private const val UNINSTALL_CODE = 321
         const val PERMISSIONS_REQUEST_LOCATION = 99
-        val JSONFILE = LauncherApp.context.cacheDir?.absolutePath + "/weather.json"
 
         fun isMediaKey(keyCode: Int): Boolean {
             return when (keyCode) {
@@ -157,12 +147,12 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
     }
 
-    // Weather
-    private var localWeather: LocalWeather? = null
-
-    // Weather constants
-    private val gson by lazy { GsonBuilder().setPrettyPrinting().create() }
-    private val maxCacheAge = TimeUnit.MINUTES.toMillis(30) // 30 minutes
+    private var weatherRequest: Job? = null
+    private var savedWeather: OpenMeteo.Weather? = null
+    private var weatherUpdatedAt = 0L
+    private var playbackCardsJob: Job? = null
+    private var jellyfinCardsJob: Job? = null
+    private val launcherRecommendations by lazy { LauncherRecommendations(this) }
 
     // Weather Animation constants
     private val showCycleDur: Long = TimeUnit.SECONDS.toMillis(10) // 10 seconds
@@ -550,14 +540,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         // fix int options migrate
         RowPreferences.fixRowPrefs()
 
-        // LocalWeather https://github.com/interaapps/LocalWeather-Android
-        if (RowPreferences.isWeatherEnabled(this)) {
-            localWeather = LocalWeather(
-                this@MainActivity,
-                getWeatherApiKey(this)
-            )
-            // initializeWeather() // already in addWidget()
-        }
+
     }
 
     public override fun onDestroy() {
@@ -645,8 +628,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (RowPreferences.isWeatherEnabled(this))
-            localWeather?.onActivityResult(requestCode, resultCode, data)
         if (requestCode == UNINSTALL_CODE && resultCode != 0) {
             if (resultCode == -1) {
                 editModeView?.uninstallComplete()
@@ -662,8 +643,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (RowPreferences.isWeatherEnabled(this))
-            localWeather?.onRequestPermissionResult(requestCode, permissions, grantResults)
         when (requestCode) {
             PERMISSIONS_REQUEST_LOCATION -> {
                 if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
@@ -678,195 +657,29 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     private fun initializeWeather() {
-        localWeather?.let { lw ->
-            setupWeatherDefaults(lw)
-
-            if (shouldUseCurrentLocation()) {
-                setupLocationBasedWeather(lw)
-            } else {
-                setupManualLocationWeather(lw)
-            }
-
-            setupWeatherCallbacks(lw)
+        if (!RowPreferences.isWeatherEnabled(this)) return
+        val place = OpenMeteo.place(this) ?: return
+        val imperial = RowPreferences.isImperialUnits(this)
+        val cached = savedWeather
+        if (cached?.place == place && cached.imperial == imperial &&
+            SystemClock.elapsedRealtime() - weatherUpdatedAt < TimeUnit.MINUTES.toMillis(30)
+        ) {
+            updateWeatherDetails(cached)
+            return
         }
-    }
-
-    private fun setupWeatherDefaults(lw: LocalWeather) {
-        val ul = Locale.getDefault().isO3Language
-        lw.lang = when {
-            ul.equals("rus", true) -> Lang.RUSSIAN
-            ul.equals("ukr", true) -> Lang.UKRAINIAN
-            ul.equals("ita", true) -> Lang.ITALIAN
-            ul.equals("fra", true) -> Lang.FRENCH
-            ul.equals("esp", true) -> Lang.SPANISH
-            ul.equals("deu", true) -> Lang.GERMAN
-            else -> Lang.ENGLISH
-        }
-        lw.unit = if (RowPreferences.isImperialUnits(this)) Units.IMPERIAL else Units.METRIC
-    }
-
-    private fun shouldUseCurrentLocation(): Boolean {
-        return RowPreferences.isUseLocationEnabled(this) // && !Util.isAmazonDev(this)
-    }
-
-    private fun setupLocationBasedWeather(lw: LocalWeather) {
-        if (Util.isAmazonDev(this)) {
-            lw.useCurrentLocation = false
-            fetchGeoIPFallback(lw)
-        } else {
-            lw.useCurrentLocation = true
-            lw.updateCurrentLocation = true
-            lw.updateLocationInterval = TimeUnit.MINUTES.toMillis(10) // FIXME: no updates
-        }
-    }
-
-    private fun setupManualLocationWeather(lw: LocalWeather) {
-        try {
-            lw.useCurrentLocation = false
-            RowPreferences.getUserLocation(this)?.takeIf { it.isNotBlank() }?.let { userLoc ->
-                when {
-                    userLoc.isDigitsOnly() -> handleCityIdWeather(lw, userLoc)
-                    isCoordinateLocation(userLoc) -> handleCoordinateWeather(lw, userLoc)
-                    else -> handleCityNameWeather(lw, userLoc)
-                }
-            } ?: run {
-//                if (Util.isAmazonDev(this)) {
-//                    fetchGeoIPFallback(lw)
-//                } else {
-                LauncherApp.toast(R.string.user_location_warning, true)
-//                }
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error setting up manual location weather", e)
-        }
-    }
-
-    private fun isCoordinateLocation(location: String): Boolean {
-        val parts = location.split(", ")
-        return parts.size == 2 &&
-                parts.first().toDoubleOrNull() != null &&
-                parts.last().toDoubleOrNull() != null
-    }
-
-    private fun handleCityIdWeather(lw: LocalWeather, cityId: String) {
-        if (isWeatherCacheValid) {
-            readJsonWeather(JSONFILE)
-        } else {
-            lw.fetchCurrentWeatherByCityId(cityId)
-        }
-    }
-
-    private fun handleCoordinateWeather(lw: LocalWeather, coords: String) {
-        val parts = coords.split(", ")
-        val lat = parts.first().toDouble()
-        val lon = parts.last().toDouble()
-
-        if (isWeatherCacheValid) {
-            readJsonWeather(JSONFILE)
-        } else {
-            lw.fetchCurrentWeatherByLocation(lat, lon)
-        }
-    }
-
-    private fun handleCityNameWeather(lw: LocalWeather, cityName: String) {
-        if (isWeatherCacheValid) {
-            readJsonWeather(JSONFILE)
-        } else {
-            lw.fetchCurrentWeatherByCityName(cityName)
-        }
-    }
-
-    private fun fetchGeoIPFallback(lw: LocalWeather) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            try {
-                val geoJson = URL("http://api.sypexgeo.net").readText()
-                if (geoJson.isNotEmpty()) {
-                    val mJsonResponse = JSONObject(geoJson)
-                    val mCityObj = mJsonResponse.getJSONObject("city")
-
-                    when {
-                        mCityObj.has("id") && !mCityObj.isNull("id") -> {
-                            val mCode = mCityObj.getInt("id").toString()
-                            if (isWeatherCacheValid) {
-                                withContext(Dispatchers.Main) { readJsonWeather(JSONFILE) }
-                            } else {
-                                lw.fetchCurrentWeatherByCityId(mCode)
-                            }
-                        }
-
-                        mCityObj.has("lat") && mCityObj.has("lon") -> {
-                            val lat = mCityObj.getDouble("lat")
-                            val lon = mCityObj.getDouble("lon")
-                            if (isWeatherCacheValid) {
-                                withContext(Dispatchers.Main) { readJsonWeather(JSONFILE) }
-                            } else {
-                                lw.fetchCurrentWeatherByLocation(lat, lon)
-                            }
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "GeoIP fallback failed", e)
-            }
-        }
-    }
-
-    private fun setupWeatherCallbacks(lw: LocalWeather) {
-        lw.weatherCallback = object : LocalWeather.WeatherCallback {
-            override fun onSuccess(weather: Weather) {
-                writeJsonWeather(weather)
-                readJsonWeather(JSONFILE)
-            }
-
-            override fun onFailure(exception: Throwable?) {
-                Log.e(TAG, "Weather fetching failed: ${exception?.message}")
-                LauncherApp.toast("Weather error: ${exception?.message}", true)
-            }
-        }
-
-        lw.fetchCurrentLocation(object : LocalWeather.CurrentLocationCallback {
-            override fun onSuccess(location: Location) {
-                if (isWeatherCacheValid) {
-                    readJsonWeather(JSONFILE)
-                } else {
-                    lw.fetchCurrentWeatherByLocation(location)
-                }
-            }
-
-            override fun onFailure(failed: LocationFailedEnum) {
-                Log.e(TAG, "Location fetching failed: $failed")
-                fetchGeoIPFallback(lw)
-            }
-        })
-    }
-
-    private val isWeatherCacheValid: Boolean
-        get() = File(JSONFILE).let { it.exists() && it.lastModified() + maxCacheAge > System.currentTimeMillis() }
-
-
-    private fun writeJsonWeather(weather: Weather) {
-        try {
-            // Log.d(TAG, "writeJsonWeather JSON: ${gson.toJson(weather)}")
-            File(JSONFILE).writeText(gson.toJson(weather))
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to write weather cache", e)
-        }
-    }
-
-    private fun readJsonWeather(filePath: String) {
-        try {
-            val cachedWeather = gson.fromJson(
-                File(filePath).bufferedReader().use { it.readText() },
-                Weather::class.java
-            )
-            cachedWeather?.let { updateWeatherDetails(it) }
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read weather cache", e)
+        if (weatherRequest?.isActive == true) return
+        weatherRequest = lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { OpenMeteo.forecast(place, imperial) }.getOrNull()
+            } ?: return@launch
+            savedWeather = result
+            weatherUpdatedAt = SystemClock.elapsedRealtime()
+            updateWeatherDetails(result)
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun updateWeatherDetails(weather: Weather) {
+    private fun updateWeatherDetails(weather: OpenMeteo.Weather) {
         // Get views
         val weatherVG = findViewById<ViewGroup?>(R.id.weather)
         val detailsVG = findViewById<ViewGroup?>(R.id.details)
@@ -874,16 +687,16 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             setupMarquee()
         }
         // Set Location Info
-        curLocTV?.text = weather.name.ifEmpty { "" }
+        curLocTV?.text = weather.place.label
         // Set Weather Info
         weatherVG?.let { group ->
             findViewById<AppCompatImageView>(R.id.weather_icon)?.let { icon ->
-                OpenWeatherIcons(this, weather.icons[0], icon)
+                OpenWeatherIcons(this, weather.icon, icon)
                 icon.visibility = View.VISIBLE
             }
 
             findViewById<TextView>(R.id.curTemp)?.text =
-                "${weather.temperature.toInt()}${getTempUnit()}"
+                "${weather.temperature.toInt()}${getTempUnit(weather)}"
 
             group.visibility = View.GONE
         }
@@ -895,7 +708,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 getString(R.string.weather_humidity, weather.humidity.toInt())
             findViewById<TextView>(R.id.wind)?.text = getWindText(weather)
             findViewById<TextView>(R.id.wDescription)?.apply {
-                text = weather.descriptions[0]
+                text = weather.description(this@MainActivity)
                 setupMarquee()
             }
 
@@ -918,19 +731,19 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         isFocusable = false
     }
 
-    private fun getTempUnit(): String = if (localWeather?.unit == Units.METRIC) "℃" else "℉"
+    private fun getTempUnit(weather: OpenMeteo.Weather): String = if (weather.imperial) "℉" else "℃"
 
-    private fun getHiLoTempText(weather: Weather): String {
+    private fun getHiLoTempText(weather: OpenMeteo.Weather): String {
         return getString(
             R.string.weather_hilotemp,
-            format(Locale.getDefault(), "%.0f", weather.minTemperature),
-            format(Locale.getDefault(), "%.0f", weather.maxTemperature),
-            getTempUnit()
+            format(Locale.getDefault(), "%.0f", weather.low),
+            format(Locale.getDefault(), "%.0f", weather.high),
+            getTempUnit(weather)
         )
     }
 
-    private fun getPressureText(weather: Weather): String {
-        return if (localWeather?.lang == Lang.RUSSIAN) {
+    private fun getPressureText(weather: OpenMeteo.Weather): String {
+        return if (Locale.getDefault().language == "ru") {
             getString(
                 R.string.weather_pressure,
                 format(Locale.getDefault(), "%.0f", weather.pressure / 1.333),
@@ -945,24 +758,24 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
     }
 
-    private fun getWindText(weather: Weather): String {
-        val speedUnit = if (localWeather?.unit == Units.METRIC) {
+    private fun getWindText(weather: OpenMeteo.Weather): String {
+        val speedUnit = if (!weather.imperial) {
             getString(R.string.weather_speed_m)
         } else {
             getString(R.string.weather_speed_i)
         }
-        val windDir = getCardinalDirection(weather.windAngle)
+        val windDir = getCardinalDirection(weather.windDirection)
 
         return getString(
             R.string.weather_wind,
-            format(Locale.getDefault(), "%.1f", weather.windSpeed),
+            format(Locale.getDefault(), "%.1f", weather.wind),
             speedUnit,
             windDir
         )
     }
 
     private fun getCardinalDirection(angle: Double): String {
-        val directions = if (localWeather?.lang == Lang.RUSSIAN)
+        val directions = if (Locale.getDefault().language == "ru")
             listOf("C", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ", "C")
         else
             listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW", "N")
@@ -1329,6 +1142,22 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
         super.onResume()
 
+        initializeWeather()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            jellyfinCardsJob = lifecycleScope.launch(Dispatchers.IO) {
+                while (isActive) {
+                    launcherRecommendations.refreshJellyfin()
+                    delay(60_000)
+                }
+            }
+            playbackCardsJob = lifecycleScope.launch {
+                while (isActive) {
+                    launcherRecommendations.refreshNowPlaying()
+                    delay(4_000)
+                }
+            }
+        }
+
         val shyChanged = setShyMode(!isBackgroundVisibleBehind, true)
 
         if (!getInstance(applicationContext)!!.checkIfResortingIsNeeded() || isInEditMode) {
@@ -1399,6 +1228,9 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     override fun onPause() {
         super.onPause()
+        playbackCardsJob?.cancel()
+        jellyfinCardsJob?.cancel()
+        launcherRecommendations.clearNowPlaying()
         mResetAfterIdleEnabled = false
         mLaunchAnimation.cancel()
         cancelWeatherAnimations()

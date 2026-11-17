@@ -10,19 +10,9 @@
             android:title="@string/enable_local_weather_title"
             android:summary="@string/enable_local_weather_description" />
 
-        <SwitchPreference
-            android:defaultValue="true"
-            android:dependency="@string/pref_enable_local_weather"
-            android:disableDependentsState="true"
-            android:key="@string/pref_use_current_location"
-            android:title="@string/use_current_location_title"
-            android:summary="@string/use_current_location_description" />
-
-        <EditTextPreference
-            android:dependency="@string/pref_use_current_location"
-            android:key="@string/pref_user_location"
-            android:title="@string/user_location_title"
-            app:useSimpleSummaryProvider="true" />
+        <Preference
+            android:key="open_meteo_place_picker"
+            android:title="@string/weather_choose_place" />
 
         <SwitchPreference
             android:defaultValue="false"
@@ -38,11 +28,9 @@
             android:title="@string/imp_weather_title"
             android:summary="@string/imp_weather_description" />
 
-        <EditTextPreference
-            android:dependency="@string/pref_enable_local_weather"
-            android:key="@string/pref_weather_apikey"
-            android:title="@string/weather_apikey_title"
-            app:useSimpleSummaryProvider="true" />
+        <Preference
+            android:selectable="false"
+            android:summary="@string/weather_meteo_label" />
 
     </PreferenceCategory>
 </PreferenceScreen>

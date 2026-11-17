@@ -26,6 +26,7 @@ public final class TvRecommendation implements Parcelable {
     private final int mIconResourceId;
     private final String mKey;
     private final String mPackageName;
+    private final String mSourcePackageName;
     private final long mPostTime;
     private final int mProgress;
     private final int mProgressMax;
@@ -37,7 +38,7 @@ public final class TvRecommendation implements Parcelable {
     private final CharSequence mTitle;
     private final int mWidth;
 
-    public TvRecommendation(String packageName, String key, long postTime, String group, String sortKey, PendingIntent contentIntent, boolean autoDismiss, int width, int height, int color, Bitmap image, String backgroundImageUri, CharSequence title, CharSequence contentText, CharSequence label, int iconResourceId, int progressMax, int progress, double score, String replacedPackageName) {
+    public TvRecommendation(String packageName, String key, long postTime, String group, String sortKey, PendingIntent contentIntent, boolean autoDismiss, int width, int height, int color, Bitmap image, String backgroundImageUri, CharSequence title, CharSequence contentText, CharSequence label, int iconResourceId, int progressMax, int progress, double score, String replacedPackageName, String sourcePackageName) {
         this.mPackageName = packageName;
         this.mKey = key;
         this.mPostTime = postTime;
@@ -58,6 +59,7 @@ public final class TvRecommendation implements Parcelable {
         this.mProgress = progress;
         this.mScore = score;
         this.mReplacedPackageName = replacedPackageName;
+        this.mSourcePackageName = sourcePackageName;
     }
 
     TvRecommendation(Parcel in) {
@@ -82,6 +84,7 @@ public final class TvRecommendation implements Parcelable {
         this.mProgress = in.readInt();
         this.mScore = in.readDouble();
         this.mReplacedPackageName = in.readString();
+        this.mSourcePackageName = in.readString();
     }
 
     public void writeToParcel(Parcel out, int flags) {
@@ -105,6 +108,7 @@ public final class TvRecommendation implements Parcelable {
         out.writeInt(this.mProgress);
         out.writeDouble(this.mScore);
         out.writeString(this.mReplacedPackageName);
+        out.writeString(this.mSourcePackageName);
     }
 
     public int describeContents() {
@@ -113,6 +117,14 @@ public final class TvRecommendation implements Parcelable {
 
     public String getPackageName() {
         return this.mPackageName;
+    }
+
+    public String getSourcePackageName() {
+        return this.mSourcePackageName;
+    }
+
+    public long getPostTime() {
+        return this.mPostTime;
     }
 
     public String getKey() {

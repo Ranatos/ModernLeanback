@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jellyfin_resume_cards">Jellyfin · Weiterschauen</string>
+    <string name="jellyfin_settings_summary">Jellyfin-Konto für angefangene Filme und Folgen verbinden</string>
+    <string name="jellyfin_server">Jellyfin-Serveradresse, z. B. https://jellyfin.example.com</string>
+    <string name="jellyfin_connect">Mit Quick Connect verbinden</string>
+    <string name="jellyfin_disconnect">Verbindung trennen</string>
+    <string name="jellyfin_show_cards">Jellyfin-Karten anzeigen</string>
+    <string name="jellyfin_disconnected">Kein Jellyfin-Konto verbunden</string>
+    <string name="jellyfin_connected">Verbunden als %1$s</string>
+    <string name="jellyfin_invalid_server">Gib die vollständige HTTP- oder HTTPS-Adresse deines Jellyfin-Servers ein.</string>
+    <string name="jellyfin_connecting">Verbindung zu Jellyfin wird hergestellt…</string>
+    <string name="jellyfin_code">Öffne auf dem Handy oder im Jellyfin-Webclient Einstellungen → Quick Connect und gib %1$s ein. Lass diesen Bildschirm geöffnet.</string>
+    <string name="jellyfin_code_expired">Der Code ist abgelaufen. Starte Quick Connect erneut.</string>
+    <string name="jellyfin_connect_disabled">Quick Connect ist nicht verfügbar. Prüfe die Einstellungen des Jellyfin-Servers.</string>
+    <string name="jellyfin_connection_failed">Verbindung zu Jellyfin fehlgeschlagen. Prüfe die Adresse und versuche es erneut.</string>
+    <string name="rec_now_playing">Läuft gerade</string>
+    <string name="rec_paused">Pausiert</string>
+    <string name="rec_now_playing_summary">Eine aktive Android-Mediensitzung in der Empfehlungszeile anzeigen</string>
+    <string name="weather_choose_place">Postleitzahl und Land</string>
+    <string name="weather_search_hint">Postleitzahl oder Ort</string>
+    <string name="weather_search_country">Land</string>
+    <string name="weather_search">Ort suchen</string>
+    <string name="weather_searching">Ort wird gesucht…</string>
+    <string name="weather_no_places">Kein Treffer. Prüfe das Land oder suche nach dem Ortsnamen.</string>
+    <string name="weather_search_failed">Die Ortssuche ist fehlgeschlagen. Versuche es erneut.</string>
+    <string name="weather_choose_match">Wetterstandort auswählen</string>
+    <string name="weather_meteo_label">Wetterdaten von Open-Meteo.com</string>
+    <string name="weather_condition_clear">Klar</string>
+    <string name="weather_condition_partly_cloudy">Teilweise bewölkt</string>
+    <string name="weather_condition_cloudy">Bewölkt</string>
+    <string name="weather_condition_fog">Nebel</string>
+    <string name="weather_condition_drizzle">Nieselregen</string>
+    <string name="weather_condition_rain">Regen</string>
+    <string name="weather_condition_snow">Schnee</string>
+    <string name="weather_condition_storm">Gewitter</string>
+    <string name="weather_condition_unknown">Wetterlage unbekannt</string>
+</resources>

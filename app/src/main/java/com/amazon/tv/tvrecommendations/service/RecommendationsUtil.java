@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
 
+import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations;
 import com.amazon.tv.tvrecommendations.TvRecommendation;
 
 public class RecommendationsUtil {
@@ -85,7 +86,6 @@ public class RecommendationsUtil {
 
     static TvRecommendation fromStatusBarNotification(Context context, StatusBarNotification paramStatusBarNotification) {
         String packageName = paramStatusBarNotification.getPackageName();
-        long l = paramStatusBarNotification.getPostTime();
         Notification notification = paramStatusBarNotification.getNotification();
 
         PendingIntent localPendingIntent = notification.contentIntent;
@@ -129,6 +129,10 @@ public class RecommendationsUtil {
         Bundle bundle = notification.extras;
 
         if (bundle != null) {
+            // Only the launcher can attribute one of its notifications to another app.
+            String sourcePackage = context.getPackageName().equals(packageName)
+                    ? bundle.getString(LauncherRecommendations.EXTRA_SOURCE_PACKAGE) : null;
+            long eventTime = sourcePackage != null ? notification.when : paramStatusBarNotification.getPostTime();
             int imgWidth = bundle.getInt("notif_img_width", -1);
             int imgHeight = bundle.getInt("notif_img_height", -1);
             title = (CharSequence) bundle.get(Notification.EXTRA_TITLE);
@@ -136,7 +140,7 @@ public class RecommendationsUtil {
             info = (CharSequence) bundle.get(Notification.EXTRA_INFO_TEXT);
             backgroundImageUri = bundle.getString(Notification.EXTRA_BACKGROUND_IMAGE_URI);
 
-            if (bundle.containsKey(Notification.EXTRA_PROGRESS) && !bundle.containsKey(Notification.EXTRA_PROGRESS_INDETERMINATE)) {
+            if (bundle.containsKey(Notification.EXTRA_PROGRESS) && !bundle.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE)) {
                 progressMax = bundle.getInt(Notification.EXTRA_PROGRESS_MAX);
                 progress = bundle.getInt(Notification.EXTRA_PROGRESS);
             }
@@ -153,7 +157,7 @@ public class RecommendationsUtil {
             return new TvRecommendation(
                     packageName,
                     paramStatusBarNotification.getKey(),
-                    l,
+                    eventTime,
                     group,
                     sortKey,
                     localPendingIntent,
@@ -170,7 +174,8 @@ public class RecommendationsUtil {
                     progressMax,
                     progress,
                     score,
-                    replacePkg);
+                    replacePkg,
+                    sourcePackage);
         }
         // }
 

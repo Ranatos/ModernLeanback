@@ -1,9 +1,13 @@
 plugins {
     id("com.android.application")
     id("com.google.devtools.ksp")
-    id("com.google.firebase.crashlytics") // Crashlytics Gradle plugin
-    id("com.google.gms.google-services") // Google Services Gradle plugin
     id("org.jetbrains.kotlin.android")
+}
+
+// A local build can run without a Firebase project configuration.
+if (file("google-services.json").isFile()) {
+    apply plugin: "com.google.gms.google-services"
+    apply plugin: "com.google.firebase.crashlytics"
 }
 
 android {
@@ -20,8 +24,8 @@ android {
         minSdkVersion 22
         //noinspection ExpiredTargetSdkVersion,OldTargetApi
         targetSdkVersion 29
-        versionCode 63
-        versionName "1.63"
+        versionCode 66
+        versionName "1.66"
         vectorDrawables.useSupportLibrary = true
         resourceConfigurations += ['en', 'ru', 'uk', 'it', 'fr', 'es', 'de', 'pl', 'zh-rCN']
         setProperty("archivesBaseName", "LeanbackOnFire_v" + versionName)
@@ -75,8 +79,6 @@ dependencies {
     // When using the BoM, don't specify versions in Firebase dependencies
     implementation 'com.google.firebase:firebase-analytics'
     implementation 'com.google.firebase:firebase-crashlytics'
-    // LocalWeather
-    implementation 'com.github.interaapps:LocalWeather-Android:2.0'
     // kotlinx
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }

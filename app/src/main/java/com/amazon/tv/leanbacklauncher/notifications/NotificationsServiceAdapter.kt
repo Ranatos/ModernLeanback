@@ -31,7 +31,8 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     private var mNotificationListenerTraceToken: TraceTag? = null
     private val mNotificationsListener: NotificationsListener
     private val mRecommendationClient: SwitchingRecommendationsClient
-    private val mRecommendationComparator: RecommendationComparator
+    private val newestFirst = compareByDescending<TvRecommendation?> { it?.postTime ?: Long.MIN_VALUE }
+        .thenBy { it?.key }
     private var mServiceConnectTraceToken: TraceTag? = null
 
     init {
@@ -42,20 +43,6 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
             }
         }
         mBackgroundHandler = Handler(sHandlerThread!!.looper)
-        mRecommendationComparator = object : RecommendationComparator {
-            override fun compare(o1: TvRecommendation?, o2: TvRecommendation?): Int {
-                if (o1 == null) return 1
-                if (o2 == null) return -1
-
-                // todo
-                if (o1.contentImage == null && o2.contentImage != null) {
-                    return -1
-                } else if (o1.contentImage != null && o2.contentImage == null) {
-                    return 1
-                }
-                return o1.score.compareTo(o2.score)
-            }
-        }
         mRecommendationClient =
             object : SwitchingRecommendationsClient(context.applicationContext) {
                 override fun onConnected(service: IRecommendationsService) {
@@ -70,6 +57,8 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     }
 
     companion object {
+        private const val NETFLIX_PACKAGE = "com.netflix.ninja"
+        private val netflixResumeTitle = Regex("""\b(?:weiter\s*schauen|continue\s+watching)\b""", RegexOption.IGNORE_CASE)
         private var sHandlerThread: HandlerThread? = null
         private fun getSortKey(rec: TvRecommendation?): Double {
             val value = -1.0
@@ -83,7 +72,6 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         }
     }
 
-    interface RecommendationComparator : Comparator<TvRecommendation?>
     private class NotifComparator : Comparator<TvRecommendation> {
         fun compare(lhsSortKey: Double, rhsSortKey: Double): Int {
             val sort = lhsSortKey - rhsSortKey
@@ -323,7 +311,7 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         val masterList = masterList
         var position = masterList.size
         for (i in masterList.indices) {
-            if (mRecommendationComparator.compare(masterList[i], rec) < 0) {
+            if (newestFirst.compare(rec, masterList[i]) < 0) {
                 position = i
                 break
             }
@@ -331,8 +319,12 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         masterList.add(position, rec)
     }
 
+    private fun shouldShowRecommendation(rec: TvRecommendation): Boolean =
+        isPartnerClient || rec.packageName != NETFLIX_PACKAGE ||
+            netflixResumeTitle.containsMatchIn(rec.title ?: "")
+
     private fun addRecommendation(rec: TvRecommendation?) {
-        if (rec == null) return  // todo
+        if (rec == null || !shouldShowRecommendation(rec)) return
         if (mNotificationListenerTraceToken != null) {
             AppTrace.endAsyncSection(mNotificationListenerTraceToken)
             mNotificationListenerTraceToken = null
@@ -378,6 +370,10 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     }
 
     private fun updateRecommendation(rec: TvRecommendation) {
+        if (!shouldShowRecommendation(rec)) {
+            removeRecommendation(rec)
+            return
+        }
         val masterList = masterList
         var found = false
         val size = masterList.size

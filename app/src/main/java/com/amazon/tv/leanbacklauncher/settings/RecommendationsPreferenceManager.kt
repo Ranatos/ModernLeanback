@@ -111,6 +111,8 @@ class RecommendationsPreferenceManager(context: Context) {
             mPackages = ArrayList(packages.size)
             val pm = this.mContext.packageManager
             for (packageName in packages) {
+                // The local Jellyfin and MediaSession cards have their own settings.
+                if (packageName == mContext.packageName) continue
                 val info = PackageInfo()
                 info.packageName = packageName
                 try {

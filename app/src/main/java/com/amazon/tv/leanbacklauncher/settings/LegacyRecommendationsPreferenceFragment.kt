@@ -4,16 +4,23 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.content.Intent
 import android.os.Bundle
 import androidx.core.content.res.ResourcesCompat
 import androidx.leanback.app.GuidedStepSupportFragment
 import androidx.leanback.widget.GuidanceStylist.Guidance
 import androidx.leanback.widget.GuidedAction
 import com.amazon.tv.leanbacklauncher.R
+import com.amazon.tv.leanbacklauncher.integrations.JellyfinSettingsActivity
+import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
 import com.amazon.tv.leanbacklauncher.settings.RecommendationsPreferenceManager.LoadRecommendationPackagesCallback
 import java.util.*
 
 class LegacyRecommendationsPreferenceFragment : GuidedStepSupportFragment(), LoadRecommendationPackagesCallback {
+    private companion object {
+        const val JELLYFIN_ACTION = 10_000L
+        const val NOW_PLAYING_ACTION = 10_001L
+    }
     private var mActionToPackageMap: HashMap<Long, String> = hashMapOf()
     private var mPreferenceManager: RecommendationsPreferenceManager? = null
 
@@ -35,6 +42,12 @@ class LegacyRecommendationsPreferenceFragment : GuidedStepSupportFragment(), Loa
         if (isAdded) {
             mActionToPackageMap = HashMap()
             val actions = ArrayList<GuidedAction>()
+            actions.add(GuidedAction.Builder(requireContext()).id(JELLYFIN_ACTION)
+                .title(R.string.jellyfin_resume_cards).description(R.string.jellyfin_settings_summary).build())
+            actions.add(GuidedAction.Builder(requireContext()).id(NOW_PLAYING_ACTION)
+                .title(R.string.rec_now_playing).description(R.string.rec_now_playing_summary)
+                .checkSetId(GuidedAction.CHECKBOX_CHECK_SET_ID)
+                .checked(LauncherRecommendations.showNowPlaying(requireContext())).build())
             var actionId: Long = 0
             if (info != null) {
                 for (packageInfo in info) {
@@ -75,6 +88,10 @@ class LegacyRecommendationsPreferenceFragment : GuidedStepSupportFragment(), Loa
     }
 
     override fun onGuidedActionClicked(action: GuidedAction) {
-        mPreferenceManager?.savePackageBlacklisted(mActionToPackageMap[java.lang.Long.valueOf(action.id)], !action.isChecked)
+        when (action.id) {
+            JELLYFIN_ACTION -> startActivity(Intent(requireContext(), JellyfinSettingsActivity::class.java))
+            NOW_PLAYING_ACTION -> LauncherRecommendations.setShowNowPlaying(requireContext(), action.isChecked)
+            else -> mActionToPackageMap[action.id]?.let { mPreferenceManager?.savePackageBlacklisted(it, !action.isChecked) }
+        }
     }
 }

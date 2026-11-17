@@ -11,8 +11,15 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.text.InputType
 import android.util.Log
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Spinner
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.text.isDigitsOnly
 import androidx.fragment.app.Fragment
@@ -25,10 +32,12 @@ import com.amazon.tv.firetv.leanbacklauncher.util.FireTVUtils
 import com.amazon.tv.firetv.leanbacklauncher.util.SharedPreferencesUtil
 import com.amazon.tv.leanbacklauncher.BuildConfig
 import com.amazon.tv.leanbacklauncher.LauncherApp
-import com.amazon.tv.leanbacklauncher.MainActivity.Companion.JSONFILE
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.UpdateActivity
 import com.amazon.tv.leanbacklauncher.apps.AppsManager
+import com.amazon.tv.leanbacklauncher.integrations.JellyfinSettingsActivity
+import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
+import com.amazon.tv.leanbacklauncher.integrations.OpenMeteo
 import com.amazon.tv.leanbacklauncher.util.Permission
 import com.amazon.tv.leanbacklauncher.util.Updater
 import com.amazon.tv.leanbacklauncher.util.Util
@@ -40,6 +49,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.Locale
 
 
 class SettingsFragment : LeanbackSettingsFragmentCompat() {
@@ -309,6 +319,7 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
     private var mIdToPackageMap: HashMap<Long, String> = hashMapOf()
     private var mPreferenceManager: RecommendationsPreferenceManager? = null
     private var screen: PreferenceScreen? = null
+    private lateinit var appSources: PreferenceCategory
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -324,22 +335,40 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         val context = preferenceManager.context
         screen = preferenceManager.createPreferenceScreen(context)
         screen?.title = getString(R.string.recommendation_blacklist_action_title)
+        screen?.addPreference(Preference(context).apply {
+            key = "jellyfin_settings"
+            setTitle(R.string.jellyfin_resume_cards)
+            setSummary(R.string.jellyfin_settings_summary)
+            intent = Intent(context, JellyfinSettingsActivity::class.java)
+        })
+        screen?.addPreference(SwitchPreference(context).apply {
+            key = "now_playing_setting"
+            setTitle(R.string.rec_now_playing)
+            setSummary(R.string.rec_now_playing_summary)
+            isPersistent = false
+            isChecked = LauncherRecommendations.showNowPlaying(context)
+            setOnPreferenceChangeListener { _, value ->
+                LauncherRecommendations.setShowNowPlaying(context, value as Boolean)
+                true
+            }
+        })
+        appSources = PreferenceCategory(context)
+        screen?.addPreference(appSources)
         preferenceScreen = screen
     }
 
     override fun onPreferenceTreeClick(preference: Preference?): Boolean {
-        var recIdFromKey: Long = -1L
-        if (preference!!.key.isDigitsOnly())
-            recIdFromKey = preference.key.toLong()
-        if (preference is CheckBoxPreference)
-            mPreferenceManager?.savePackageBlacklisted(
-                mIdToPackageMap[recIdFromKey],
-                !preference.isChecked
-            )
-        return true
+        val pkg = preference?.key?.toLongOrNull()?.let(mIdToPackageMap::get)
+        if (preference is CheckBoxPreference && pkg != null) {
+            mPreferenceManager?.savePackageBlacklisted(pkg, !preference.isChecked)
+            return true
+        }
+        return super.onPreferenceTreeClick(preference)
     }
 
     override fun onRecommendationPackagesLoaded(info: List<RecommendationsPreferenceManager.PackageInfo>?) {
+        if (!isAdded || !::appSources.isInitialized) return
+        appSources.removeAll()
         mIdToPackageMap = HashMap()
         val recs = ArrayList<Preference>()
         var recId: Long = 100000 // for shared prefs map
@@ -362,7 +391,7 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         }
         if (recs.isNotEmpty()) {
             for (rec in recs) {
-                screen?.addPreference(rec)
+                appSources.addPreference(rec)
             }
         } else {
             val emptyPref = Preference(context)
@@ -370,7 +399,7 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
             emptyPref.title = getString(R.string.rec_soures_empty)
             emptyPref.isEnabled = false
             emptyPref.isSelectable = false
-            screen?.addPreference(emptyPref)
+            appSources.addPreference(emptyPref)
         }
     }
 
@@ -709,18 +738,83 @@ class FileListFragment : LeanbackPreferenceFragmentCompat() {
 class WeatherPreferenceFragment : LeanbackPreferenceFragmentCompat() {
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        // Load the prefs from an XML resource
         setPreferencesFromResource(R.xml.weather_prefs, rootKey)
-        //val ps = findPreference<PreferenceScreen>("weather_prefs")
+        findPreference<Preference>("open_meteo_place_picker")?.let { preference ->
+            preference.summary = OpenMeteo.place(requireContext())?.label
+            preference.setOnPreferenceClickListener {
+                pickPlace(preference)
+                true
+            }
+        }
+        for (key in listOf(R.string.pref_enable_local_weather, R.string.pref_show_location, R.string.pref_imp_weather)) {
+            findPreference<Preference>(getString(key))?.setOnPreferenceChangeListener { _, _ ->
+                SettingsFragment.needRestartHome = true
+                true
+            }
+        }
     }
 
-    override fun onPreferenceTreeClick(preference: Preference?): Boolean {
-        // clean cached weather
-        val cache = File(JSONFILE)
-        if (cache.exists())
-            cache.delete()
-        // refresh home broadcast
-        SettingsFragment.needRestartHome = true
-        return super.onPreferenceTreeClick(preference)
+    private fun pickPlace(preference: Preference) {
+        val context = requireContext()
+        val current = OpenMeteo.place(context)
+        val locale = Locale.getDefault()
+        val countries = Locale.getISOCountries().sortedBy { Locale("", it).getDisplayCountry(locale) }
+        val field = EditText(context).apply {
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT
+            setHint(R.string.weather_search_hint)
+            setText(current?.query ?: RowPreferences.getUserLocation(context).orEmpty())
+        }
+        val country = Spinner(context, Spinner.MODE_DIALOG).apply {
+            prompt = getString(R.string.weather_search_country)
+            contentDescription = prompt
+            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, countries.map {
+                Locale("", it).getDisplayCountry(locale)
+            }).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            val defaultCountry = current?.country ?: locale.country.ifBlank { if (locale.language == "de") "DE" else "US" }
+            setSelection(countries.indexOf(defaultCountry).coerceAtLeast(0))
+        }
+        val fields = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val padding = (24 * resources.displayMetrics.density).toInt()
+            setPadding(padding, 0, padding, 0)
+            addView(field)
+            addView(country)
+        }
+        val dialog = AlertDialog.Builder(context).setTitle(R.string.weather_choose_place)
+            .setView(fields).setPositiveButton(R.string.weather_search, null)
+            .setNegativeButton(android.R.string.cancel, null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { button ->
+            val query = field.text.toString().trim()
+            if (query.isBlank()) {
+                field.error = getString(R.string.weather_search_hint)
+                return@setOnClickListener
+            }
+            val code = countries[country.selectedItemPosition]
+            button.isEnabled = false
+            dialog.setTitle(R.string.weather_searching)
+            val lookup = viewLifecycleOwner.lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { OpenMeteo.find(query, code) } }
+                if (!dialog.isShowing) return@launch
+                dialog.setTitle(R.string.weather_choose_place)
+                button.isEnabled = true
+                val matches = result.getOrNull()
+                if (matches.isNullOrEmpty()) {
+                    field.error = getString(if (matches == null) R.string.weather_search_failed else R.string.weather_no_places)
+                    return@launch
+                }
+                dialog.dismiss()
+                fun select(place: OpenMeteo.Place) {
+                    OpenMeteo.save(context, place)
+                    preference.summary = place.label
+                    SettingsFragment.needRestartHome = true
+                }
+                if (matches.size == 1) select(matches[0])
+                else AlertDialog.Builder(context).setTitle(R.string.weather_choose_match)
+                    .setItems(matches.map { it.label }.toTypedArray()) { _, index -> select(matches[index]) }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+            dialog.setOnCancelListener { lookup.cancel() }
+        }
     }
 }
