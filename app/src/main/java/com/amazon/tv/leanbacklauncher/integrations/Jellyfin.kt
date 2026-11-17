@@ -25,7 +25,7 @@ internal object Jellyfin {
     data class Pairing(val code: String, val secret: String)
     data class Title(
         val id: String, val name: String, val episode: String?, val percent: Int,
-        val images: List<String>, val lastPlayedAt: Long,
+        val images: List<String>, val lastPlayedAt: Long, val backgroundImages: List<String>,
     )
 
     fun serverAddress(input: String): String? {
@@ -115,8 +115,19 @@ internal object Jellyfin {
                 add("Primary")
             }
             val images = imageTypes.map { "${session.server}/Items/$id/Images/$it" }
+            val backgrounds = buildList {
+                val ownTag = item.optJSONArray("BackdropImageTags")?.optString(0).orEmpty()
+                if (ownTag.isNotBlank()) {
+                    add("${session.server}/Items/$id/Images/Backdrop/0?maxWidth=$BACKGROUND_WIDTH&tag=${Uri.encode(ownTag)}")
+                }
+                val parentId = item.optString("ParentBackdropItemId")
+                val parentTag = item.optJSONArray("ParentBackdropImageTags")?.optString(0).orEmpty()
+                if (parentId.matches(Regex("[0-9a-fA-F]{32}|[0-9a-fA-F-]{36}")) && parentTag.isNotBlank()) {
+                    add("${session.server}/Items/$parentId/Images/Backdrop/0?maxWidth=$BACKGROUND_WIDTH&tag=${Uri.encode(parentTag)}")
+                }
+            }
             Title(id, series ?: name, if (series != null) name else null, percent, images,
-                parsePlayedDate(userData.optString("LastPlayedDate")))
+                parsePlayedDate(userData.optString("LastPlayedDate")), backgrounds)
         }.sortedByDescending { it.lastPlayedAt }
     }
 

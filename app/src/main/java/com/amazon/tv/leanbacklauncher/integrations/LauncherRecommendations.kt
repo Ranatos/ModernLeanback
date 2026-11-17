@@ -96,7 +96,13 @@ internal class LauncherRecommendations(context: Context) {
                 artwork("$image?maxWidth=${Jellyfin.ARTWORK_WIDTH}")?.let { image to it }
             }
             val art = cover?.second ?: fallbackArtwork(Jellyfin.PACKAGE)
-            val backgroundUri = cover?.first?.let { "$it?maxWidth=${Jellyfin.BACKGROUND_WIDTH}" }
+            val backgroundUri = title.backgroundImages.firstOrNull { image ->
+                // Check the background before publishing so missing server artwork falls back to the cover.
+                artwork(image)?.let { bitmap ->
+                    bitmap.recycle()
+                    true
+                } == true
+            } ?: cover?.first?.let { "$it?maxWidth=${Jellyfin.BACKGROUND_WIDTH}" }
             // The account or the switch may have changed during this request.
             if (Jellyfin.session(app) != session || !runnable()) return
             publish(JELLYFIN_TAG, index, title.name,
