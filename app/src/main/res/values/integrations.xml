@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="fire_tv_search_apps">Search apps</string>
+    <string name="fire_tv_search_no_apps">No matching apps</string>
     <string name="jellyfin_resume_cards">Jellyfin · Continue watching</string>
     <string name="jellyfin_server">Jellyfin server URL, e.g. https://jellyfin.example.com</string>
     <string name="jellyfin_connect">Connect with Quick Connect</string>

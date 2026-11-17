@@ -27,6 +27,7 @@ import com.amazon.tv.leanbacklauncher.MainActivity.IdleListener
 import com.amazon.tv.leanbacklauncher.apps.AppsManager.SearchPackageChangeListener
 import com.amazon.tv.leanbacklauncher.util.Partner
 import com.amazon.tv.leanbacklauncher.util.Util.isConfirmKey
+import com.amazon.tv.leanbacklauncher.util.Util.isAmazonDev
 import com.amazon.tv.leanbacklauncher.util.Util.playErrorSound
 import com.amazon.tv.leanbacklauncher.util.Util.searchIntent
 import com.amazon.tv.leanbacklauncher.util.Util.startSearchActivitySafely
@@ -139,8 +140,9 @@ class SearchOrbView(context: Context, attrs: AttributeSet?) : FrameLayout(contex
             return enabled
         }
 
-    val isAssistPackagePresent: Boolean
+    val isSearchAvailable: Boolean
         get() {
+            if (isAmazonDev(mContext)) return true
             var assistIntent = mSearchIntent
             try {
                 val packages = mContext.packageManager.queryIntentActivities(assistIntent, 0)
@@ -175,7 +177,7 @@ class SearchOrbView(context: Context, attrs: AttributeSet?) : FrameLayout(contex
     }
 
     override fun onSearchPackageChanged() {
-        if (isKatnissPackagePresent || isAssistPackagePresent) {
+        if (isKatnissPackagePresent || isSearchAvailable) {
             showSearch()
         } else {
             hideSearch()
@@ -523,7 +525,10 @@ class SearchOrbView(context: Context, attrs: AttributeSet?) : FrameLayout(contex
             val success: Boolean
             val iskeyboardSearch: Boolean =
                 mKeyboardOrbView != null && mKeyboardOrbView!!.hasFocus()
-            success = if (!finalIsTouchExplorationEnabled) {
+            success = if (isAmazonDev(mContext)) {
+                mContext.startActivity(Intent(mContext, FireTvSearchActivity::class.java))
+                true
+            } else if (!finalIsTouchExplorationEnabled) {
                 startSearchActivitySafely(
                     mContext,
                     mSearchIntent,
