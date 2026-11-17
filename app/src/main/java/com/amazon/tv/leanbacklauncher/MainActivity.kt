@@ -28,7 +28,6 @@ import android.os.Handler
 import android.os.Message
 import android.os.SystemClock
 import android.provider.Settings
-import android.text.TextUtils
 import android.util.Log
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -103,9 +102,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileDescriptor
 import java.io.PrintWriter
-import java.lang.String.format
 import java.lang.ref.WeakReference
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -153,12 +150,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     private var weatherUpdatedAt = 0L
     private var jellyfinCardsJob: Job? = null
     private val launcherRecommendations by lazy { LauncherRecommendations(this) }
-
-    // Weather Animation constants
-    private val showCycleDur: Long = TimeUnit.SECONDS.toMillis(10) // 10 seconds
-    private val fadeInDur: Long = 300L // milliseconds
-    private val fadeOutDur: Long = 500L
-    private var weatherAnimationJob: Job? = null
 
     // Core components
     private val mHandler: Handler = MainActivityMessageHandler(this)
@@ -657,14 +648,17 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     private fun initializeWeather() {
-        if (!RowPreferences.isWeatherEnabled(this)) return
-        val place = OpenMeteo.place(this) ?: return
+        val place = OpenMeteo.place(this)
+        if (!RowPreferences.isWeatherEnabled(this) || place == null) {
+            findViewById<View>(R.id.weather)?.visibility = View.GONE
+            return
+        }
         val imperial = RowPreferences.isImperialUnits(this)
         val cached = savedWeather
         if (cached?.place == place && cached.imperial == imperial &&
             SystemClock.elapsedRealtime() - weatherUpdatedAt < TimeUnit.MINUTES.toMillis(30)
         ) {
-            updateWeatherDetails(cached)
+            showWeather(cached)
             return
         }
         if (weatherRequest?.isActive == true) return
@@ -687,157 +681,21 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             savedWeather = result
             weatherUpdatedAt = SystemClock.elapsedRealtime()
             if (BuildConfig.DEBUG) Log.d(TAG, "Open-Meteo forecast loaded")
-            updateWeatherDetails(result)
+            showWeather(result)
         }
     }
 
     @SuppressLint("SetTextI18n")
-    private fun updateWeatherDetails(weather: OpenMeteo.Weather) {
-        // Get views
-        val weatherVG = findViewById<ViewGroup?>(R.id.weather)
-        val detailsVG = findViewById<ViewGroup?>(R.id.details)
-        val curLocTV = findViewById<TextView?>(R.id.curLocation)?.apply {
-            setupMarquee()
+    private fun showWeather(weather: OpenMeteo.Weather) {
+        val weatherView = findViewById<ViewGroup?>(R.id.weather) ?: return
+        findViewById<AppCompatImageView>(R.id.weather_icon)?.apply {
+            OpenWeatherIcons(this@MainActivity, weather.icon, this)
+            contentDescription = weather.description(this@MainActivity)
+            visibility = View.VISIBLE
         }
-        // Set Location Info
-        curLocTV?.text = weather.place.label
-        // Set Weather Info
-        weatherVG?.let { group ->
-            findViewById<AppCompatImageView>(R.id.weather_icon)?.let { icon ->
-                OpenWeatherIcons(this, weather.icon, icon)
-                icon.visibility = View.VISIBLE
-            }
-
-            findViewById<TextView>(R.id.curTemp)?.text =
-                "${weather.temperature.toInt()}${getTempUnit(weather)}"
-
-            group.visibility = View.GONE
-        }
-        // Set Weather details
-        detailsVG?.let { details ->
-            findViewById<TextView>(R.id.hilotemp)?.text = getHiLoTempText(weather)
-            findViewById<TextView>(R.id.pressure)?.apply {
-                val pressure = weather.pressure
-                visibility = if (pressure == null) View.GONE else View.VISIBLE
-                text = pressure?.let(::getPressureText)
-            }
-            findViewById<TextView>(R.id.humidity)?.text =
-                getString(R.string.weather_humidity, weather.humidity.toInt())
-            findViewById<TextView>(R.id.wind)?.text = getWindText(weather)
-            findViewById<TextView>(R.id.wDescription)?.apply {
-                text = weather.description(this@MainActivity)
-                setupMarquee()
-            }
-
-            details.visibility = View.GONE
-        }
-        showWeather(weatherVG, detailsVG, curLocTV)
-    }
-
-    private fun TextView.setupMarquee() {
-        ellipsize = TextUtils.TruncateAt.MARQUEE
-        isSingleLine = true
-        marqueeRepeatLimit = -1
-        isSelected = true
-        isFocusableInTouchMode = false
-        isFocusable = false
-    }
-
-    private fun getTempUnit(weather: OpenMeteo.Weather): String = if (weather.imperial) "℉" else "℃"
-
-    private fun getHiLoTempText(weather: OpenMeteo.Weather): String {
-        return getString(
-            R.string.weather_hilotemp,
-            format(Locale.getDefault(), "%.0f", weather.low),
-            format(Locale.getDefault(), "%.0f", weather.high),
-            getTempUnit(weather)
-        )
-    }
-
-    private fun getPressureText(pressure: Double): String {
-        return if (Locale.getDefault().language == "ru") {
-            getString(
-                R.string.weather_pressure,
-                format(Locale.getDefault(), "%.0f", pressure / 1.333),
-                getString(R.string.weather_pressure_mm)
-            )
-        } else {
-            getString(
-                R.string.weather_pressure,
-                pressure.toInt().toString(),
-                getString(R.string.weather_pressure_hp)
-            )
-        }
-    }
-
-    private fun getWindText(weather: OpenMeteo.Weather): String {
-        val speedUnit = if (!weather.imperial) {
-            getString(R.string.weather_speed_m)
-        } else {
-            getString(R.string.weather_speed_i)
-        }
-        val windDir = getCardinalDirection(weather.windDirection)
-
-        return getString(
-            R.string.weather_wind,
-            format(Locale.getDefault(), "%.1f", weather.wind),
-            speedUnit,
-            windDir
-        )
-    }
-
-    private fun getCardinalDirection(angle: Double): String {
-        val directions = if (Locale.getDefault().language == "ru")
-            listOf("C", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ", "C")
-        else
-            listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW", "N")
-        return directions[(angle % 360 / 45).roundToInt()]
-    }
-
-    private fun showWeather(weatherView: ViewGroup?, detailsView: ViewGroup?, locationView: TextView?) {
-        val current = weatherView ?: return
-        cancelWeatherAnimations()
-        current.alpha = 1f
-        current.visibility = View.VISIBLE
-        detailsView?.visibility = View.GONE
-        locationView?.visibility = View.GONE
-
-        val panels = listOfNotNull(current, detailsView, locationView.takeIf { RowPreferences.showLocation(this) })
-        if (panels.size == 1) return
-        weatherAnimationJob = lifecycleScope.launch {
-            var index = 0
-            while (isActive) {
-                delay(showCycleDur)
-                val previous = panels[index]
-                index = (index + 1) % panels.size
-                val next = panels[index]
-                next.alpha = 0f
-                next.visibility = View.VISIBLE
-                next.animate().alpha(1f).setDuration(fadeInDur).start()
-                previous.animate().alpha(0f).setDuration(fadeOutDur).start()
-                delay(maxOf(fadeInDur, fadeOutDur))
-                previous.visibility = View.GONE
-            }
-        }
-    }
-
-    fun cancelWeatherAnimations() {
-        weatherAnimationJob?.cancel()
-        weatherAnimationJob = null
-
-        // Immediately reset views to default state
-        findViewById<ViewGroup?>(R.id.weather)?.apply {
-            animate().cancel()
-            alpha = 1f
-        }
-        findViewById<ViewGroup?>(R.id.details)?.apply {
-            animate().cancel()
-            alpha = 0f
-        }
-        findViewById<TextView>(R.id.curLocation)?.apply {
-            animate().cancel()
-            alpha = 0f
-        }
+        val unit = if (weather.imperial) "℉" else "℃"
+        findViewById<TextView>(R.id.curTemp)?.text = "${weather.temperature.roundToInt()}$unit"
+        weatherView.visibility = View.VISIBLE
     }
 
     private fun setShyMode(shy: Boolean, changeWallpaper: Boolean): Boolean {
@@ -1177,7 +1035,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         jellyfinCardsJob?.cancel()
         mResetAfterIdleEnabled = false
         mLaunchAnimation.cancel()
-        cancelWeatherAnimations()
         mHandler.removeMessages(1)
         mHandler.removeMessages(6)
         mHandler.removeMessages(7)

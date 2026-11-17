@@ -773,7 +773,7 @@ class WeatherPreferenceFragment : LeanbackPreferenceFragmentCompat() {
                 true
             }
         }
-        for (key in listOf(R.string.pref_enable_local_weather, R.string.pref_show_location, R.string.pref_imp_weather)) {
+        for (key in listOf(R.string.pref_enable_local_weather, R.string.pref_imp_weather)) {
             findPreference<Preference>(getString(key))?.setOnPreferenceChangeListener { _, _ ->
                 SettingsFragment.needRestartHome = true
                 true

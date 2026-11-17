@@ -16,12 +16,6 @@ internal object OpenMeteo {
         val place: Place,
         val imperial: Boolean,
         val temperature: Double,
-        val low: Double,
-        val high: Double,
-        val humidity: Int,
-        val pressure: Double?,
-        val wind: Double,
-        val windDirection: Double,
         val code: Int,
         val isDay: Boolean,
     ) {
@@ -109,35 +103,14 @@ internal object OpenMeteo {
     }
 
     fun forecast(place: Place, imperial: Boolean): Weather {
-        val current = "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,is_day,weather_code"
-        fun fetch(fields: String): JSONObject {
-            val url = Uri.parse("https://api.open-meteo.com/v1/forecast").buildUpon()
-                .appendQueryParameter("latitude", place.latitude.toString())
-                .appendQueryParameter("longitude", place.longitude.toString())
-                .appendQueryParameter("current", fields)
-                .appendQueryParameter("daily", "temperature_2m_min,temperature_2m_max")
-                .appendQueryParameter("temperature_unit", if (imperial) "fahrenheit" else "celsius")
-                .appendQueryParameter("wind_speed_unit", if (imperial) "mph" else "ms")
-                .appendQueryParameter("forecast_days", "1")
-                .appendQueryParameter("timezone", "auto")
-                .build()
-            return httpJson(url.toString())
-        }
-
-        val response = try {
-            fetch("$current,surface_pressure")
-        } catch (error: HttpStatus) {
-            // Some endpoints reject pressure measurements. Keep the rest of the forecast.
-            if (error.status != 403) throw error
-            fetch(current)
-        }
-        val now = response.getJSONObject("current")
-        val daily = response.getJSONObject("daily")
+        val url = Uri.parse("https://api.open-meteo.com/v1/forecast").buildUpon()
+            .appendQueryParameter("latitude", place.latitude.toString())
+            .appendQueryParameter("longitude", place.longitude.toString())
+            .appendQueryParameter("current", "temperature_2m,weather_code,is_day")
+            .appendQueryParameter("temperature_unit", if (imperial) "fahrenheit" else "celsius")
+            .build()
+        val now = httpJson(url.toString()).getJSONObject("current")
         return Weather(place, imperial, now.getDouble("temperature_2m"),
-            daily.getJSONArray("temperature_2m_min").getDouble(0),
-            daily.getJSONArray("temperature_2m_max").getDouble(0),
-            now.getInt("relative_humidity_2m"), now.optDouble("surface_pressure").takeIf(Double::isFinite),
-            now.getDouble("wind_speed_10m"), now.getDouble("wind_direction_10m"),
             now.getInt("weather_code"), now.getInt("is_day") == 1)
     }
 }

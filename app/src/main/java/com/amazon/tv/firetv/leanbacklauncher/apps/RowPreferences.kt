@@ -332,12 +332,6 @@ object RowPreferences {
     }
 
     @JvmStatic
-    fun showLocation(context: Context): Boolean {
-        val pref = PreferenceManager.getDefaultSharedPreferences(context)
-        return pref.getBoolean(context.getString(R.string.pref_show_location), false)
-    }
-
-    @JvmStatic
     fun isImperialUnits(context: Context): Boolean {
         val pref = PreferenceManager.getDefaultSharedPreferences(context)
         return pref.getBoolean(context.getString(R.string.pref_imp_weather), false)
