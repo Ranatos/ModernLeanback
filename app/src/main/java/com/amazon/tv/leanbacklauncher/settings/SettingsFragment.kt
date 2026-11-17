@@ -1,5 +1,6 @@
 package com.amazon.tv.leanbacklauncher.settings
 
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -19,7 +20,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.text.isDigitsOnly
 import androidx.fragment.app.Fragment
@@ -757,31 +757,33 @@ class WeatherPreferenceFragment : LeanbackPreferenceFragmentCompat() {
     private fun pickPlace(preference: Preference) {
         val context = requireContext()
         val current = OpenMeteo.place(context)
+        val builder = AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val dialogContext = builder.context
         val locale = Locale.getDefault()
         val countries = Locale.getISOCountries().sortedBy { Locale("", it).getDisplayCountry(locale) }
-        val field = EditText(context).apply {
+        val field = EditText(dialogContext).apply {
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT
             setHint(R.string.weather_search_hint)
             setText(current?.query ?: RowPreferences.getUserLocation(context).orEmpty())
         }
-        val country = Spinner(context, Spinner.MODE_DIALOG).apply {
+        val country = Spinner(dialogContext, Spinner.MODE_DIALOG).apply {
             prompt = getString(R.string.weather_search_country)
             contentDescription = prompt
-            adapter = ArrayAdapter(context, android.R.layout.simple_spinner_item, countries.map {
+            adapter = ArrayAdapter(dialogContext, android.R.layout.simple_spinner_item, countries.map {
                 Locale("", it).getDisplayCountry(locale)
             }).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
             val defaultCountry = current?.country ?: locale.country.ifBlank { if (locale.language == "de") "DE" else "US" }
             setSelection(countries.indexOf(defaultCountry).coerceAtLeast(0))
         }
-        val fields = LinearLayout(context).apply {
+        val fields = LinearLayout(dialogContext).apply {
             orientation = LinearLayout.VERTICAL
             val padding = (24 * resources.displayMetrics.density).toInt()
             setPadding(padding, 0, padding, 0)
             addView(field)
             addView(country)
         }
-        val dialog = AlertDialog.Builder(context).setTitle(R.string.weather_choose_place)
+        val dialog = builder.setTitle(R.string.weather_choose_place)
             .setView(fields).setPositiveButton(R.string.weather_search, null)
             .setNegativeButton(android.R.string.cancel, null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { button ->
@@ -810,7 +812,8 @@ class WeatherPreferenceFragment : LeanbackPreferenceFragmentCompat() {
                     SettingsFragment.needRestartHome = true
                 }
                 if (matches.size == 1) select(matches[0])
-                else AlertDialog.Builder(context).setTitle(R.string.weather_choose_match)
+                else AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle(R.string.weather_choose_match)
                     .setItems(matches.map { it.label }.toTypedArray()) { _, index -> select(matches[index]) }
                     .setNegativeButton(android.R.string.cancel, null).show()
             }
