@@ -229,16 +229,16 @@ open class AppsAdapter(
                         }
                     }
                     val artwork = icon ?: drawable
-                    val fillsCircle = roundIcon != null && LegacyIconAppearance.hasRoundBackground(roundIcon)
-                    val legacy = if (fillsCircle) null else LegacyIconAppearance.from(artwork)
+                    val fittedIcon = LegacyIconAppearance.fitRoundIcon(artwork, roundIcon != null, itemView.resources)
+                    val legacy = if (fittedIcon == null) LegacyIconAppearance.from(artwork) else null
                     mBannerView?.let { image ->
                         val inset = ((1f - (legacy?.scale ?: 1f)) * image.layoutParams.width / 2).roundToInt()
                         val background = legacy?.backgroundColor
                             ?: ContextCompat.getColor(itemView.context, R.color.home_app_icon_surface)
-                        image.scaleType = if (fillsCircle) ImageView.ScaleType.CENTER_CROP
+                        image.scaleType = if (fittedIcon != null) ImageView.ScaleType.CENTER_CROP
                             else ImageView.ScaleType.FIT_CENTER
                         image.setPadding(inset, inset, inset, inset)
-                        image.setImageDrawable(artwork)
+                        image.setImageDrawable(fittedIcon ?: artwork)
                         image.setBackgroundColor(background)
                     }
                     appTitle.text = launchPoint.title

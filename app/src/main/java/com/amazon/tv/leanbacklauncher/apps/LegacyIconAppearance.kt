@@ -1,8 +1,10 @@
 package com.amazon.tv.leanbacklauncher.apps
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -17,20 +19,54 @@ internal data class LegacyIconAppearance(val scale: Float, val backgroundColor: 
         private val fullTile = LegacyIconAppearance(1f)
         private val insetTile = LegacyIconAppearance(2f / 3f)
 
-        fun hasRoundBackground(icon: Drawable): Boolean {
-            val bitmap = (icon as? BitmapDrawable)?.bitmap ?: return true
-            if (!bitmap.hasAlpha() || !canReadPixels(bitmap)) return true
+        fun fitRoundIcon(icon: Drawable?, declaredRound: Boolean, resources: Resources): Drawable? {
+            val bitmap = (icon as? BitmapDrawable)?.bitmap
+            if (bitmap == null || !canReadPixels(bitmap) || !bitmap.hasAlpha() || hasOpaqueCorners(bitmap)) {
+                return icon.takeIf { declaredRound }
+            }
+            if (minOf(bitmap.width, bitmap.height) < 0.9f * maxOf(bitmap.width, bitmap.height)) return null
 
-            // Probe inside the edge of a circular mask. A transparent logo may be declared
-            // as a round icon too, but it needs room around its artwork.
-            val width = bitmap.width - 1
-            val height = bitmap.height - 1
-            fun isOpaque(x: Float, y: Float): Boolean =
-                Color.alpha(bitmap.getPixel((width * x).toInt(), (height * y).toInt())) >= 240
-            return isOpaque(0.5f, 0.1f) && isOpaque(0.9f, 0.5f) &&
-                isOpaque(0.5f, 0.9f) && isOpaque(0.1f, 0.5f) &&
-                isOpaque(0.2f, 0.2f) && isOpaque(0.8f, 0.2f) &&
-                isOpaque(0.8f, 0.8f) && isOpaque(0.2f, 0.8f)
+            val bounds = visibleBounds(bitmap)
+            val width = bounds.width()
+            val height = bounds.height()
+            if (width < 8 || height < 8 || minOf(width, height) < 0.9f * maxOf(width, height)) return null
+
+            fun alphaAt(x: Float, y: Float): Int = Color.alpha(bitmap.getPixel(
+                bounds.left + ((width - 1) * x).toInt(),
+                bounds.top + ((height - 1) * y).toInt()
+            ))
+
+            // A circle covers these eight points within its visible bounds, with clear corners.
+            // A transparent foreground logo such as a cone does not have this silhouette.
+            val hasDisk = alphaAt(0.5f, 0.1f) >= 240 && alphaAt(0.9f, 0.5f) >= 240 &&
+                alphaAt(0.5f, 0.9f) >= 240 && alphaAt(0.1f, 0.5f) >= 240 &&
+                alphaAt(0.2f, 0.2f) >= 240 && alphaAt(0.8f, 0.2f) >= 240 &&
+                alphaAt(0.8f, 0.8f) >= 240 && alphaAt(0.2f, 0.8f) >= 240
+            val clearCorners = alphaAt(0.08f, 0.08f) < 32 && alphaAt(0.92f, 0.08f) < 32 &&
+                alphaAt(0.92f, 0.92f) < 32 && alphaAt(0.08f, 0.92f) < 32
+            if (!hasDisk || !clearCorners) return null
+            if (width == bitmap.width && height == bitmap.height) return icon
+
+            return BitmapDrawable(resources, Bitmap.createBitmap(bitmap, bounds.left, bounds.top, width, height))
+        }
+
+        private fun visibleBounds(bitmap: Bitmap): Rect {
+            val row = IntArray(bitmap.width)
+            var left = bitmap.width
+            var top = bitmap.height
+            var right = 0
+            var bottom = 0
+            for (y in 0 until bitmap.height) {
+                bitmap.getPixels(row, 0, bitmap.width, 0, y, bitmap.width, 1)
+                for (x in row.indices) {
+                    if (Color.alpha(row[x]) < 32) continue
+                    left = minOf(left, x)
+                    top = minOf(top, y)
+                    right = maxOf(right, x + 1)
+                    bottom = y + 1
+                }
+            }
+            return Rect(left, top, right, bottom)
         }
 
         @Suppress("DEPRECATION")
