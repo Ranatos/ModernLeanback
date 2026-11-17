@@ -352,7 +352,7 @@ class HomeScreenAdapter(
                             it.updateAssistantIcon(mAssistantIcon)
                             it.updateSearchSuggestions(mAssistantSuggestions)
                         } else {
-                            if (it.isSearchAvailable)
+                            if (it.isAssistPackagePresent)
                                 it.showSearch()
                             else
                                 it.hideSearch()
