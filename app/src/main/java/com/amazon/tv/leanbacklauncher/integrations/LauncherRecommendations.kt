@@ -92,12 +92,16 @@ internal class LauncherRecommendations(context: Context) {
             val intent = Intent(launch).putExtra("ItemId", title.id)
             val action = PendingIntent.getActivity(app, 7000 + index, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val art = title.images.firstNotNullOfOrNull(::artwork) ?: fallbackArtwork(Jellyfin.PACKAGE)
+            val cover = title.images.firstNotNullOfOrNull { image ->
+                artwork("$image?maxWidth=${Jellyfin.ARTWORK_WIDTH}")?.let { image to it }
+            }
+            val art = cover?.second ?: fallbackArtwork(Jellyfin.PACKAGE)
+            val backgroundUri = cover?.first?.let { "$it?maxWidth=${Jellyfin.BACKGROUND_WIDTH}" }
             // The account or the switch may have changed during this request.
             if (Jellyfin.session(app) != session || !runnable()) return
             publish(JELLYFIN_TAG, index, title.name,
                 listOfNotNull(app.getString(R.string.jellyfin_resume_cards), title.episode).joinToString(" · "),
-                art, action, title.percent, Jellyfin.PACKAGE, title.lastPlayedAt)
+                art, action, title.percent, Jellyfin.PACKAGE, title.lastPlayedAt, backgroundUri)
         }
     }
 
@@ -179,6 +183,7 @@ internal class LauncherRecommendations(context: Context) {
     private fun publish(
         tag: String, id: Int, title: String, subtitle: String, image: Bitmap,
         action: PendingIntent, percent: Int, sourcePackage: String, eventTime: Long,
+        backgroundUri: String? = null,
     ) {
         val card = Notification.Builder(app)
             .setCategory(Notification.CATEGORY_RECOMMENDATION)
@@ -189,7 +194,10 @@ internal class LauncherRecommendations(context: Context) {
             .setContentInfo(applicationLabel(sourcePackage))
             .setContentIntent(action)
             .setWhen(eventTime)
-            .addExtras(Bundle().apply { putString(EXTRA_SOURCE_PACKAGE, sourcePackage) })
+            .addExtras(Bundle().apply {
+                putString(EXTRA_SOURCE_PACKAGE, sourcePackage)
+                backgroundUri?.let { putString(Notification.EXTRA_BACKGROUND_IMAGE_URI, it) }
+            })
             .setPriority(Notification.PRIORITY_HIGH)
             .setGroup("$tag.$id")
             .setSortKey(String.format(Locale.ROOT, "%02d", id))

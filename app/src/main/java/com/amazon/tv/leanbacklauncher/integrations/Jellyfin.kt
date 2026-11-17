@@ -18,6 +18,7 @@ internal object Jellyfin {
     const val LIMIT = 5
     const val ARTWORK_WIDTH = 640
     const val ARTWORK_HEIGHT = 360
+    const val BACKGROUND_WIDTH = 1920
     private val playedDatePattern = Regex("""(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})""")
 
     data class Session(val server: String, val token: String, val user: String, val enabled: Boolean = true)
@@ -113,7 +114,7 @@ internal object Jellyfin {
                 if (series == null && (item.optJSONArray("BackdropImageTags")?.length() ?: 0) > 0) add("Backdrop")
                 add("Primary")
             }
-            val images = imageTypes.map { "${session.server}/Items/$id/Images/$it?maxWidth=$ARTWORK_WIDTH" }
+            val images = imageTypes.map { "${session.server}/Items/$id/Images/$it" }
             Title(id, series ?: name, if (series != null) name else null, percent, images,
                 parsePlayedDate(userData.optString("LastPlayedDate")))
         }.sortedByDescending { it.lastPlayedAt }
