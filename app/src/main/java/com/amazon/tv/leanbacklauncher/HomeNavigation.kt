@@ -2,6 +2,8 @@ package com.amazon.tv.leanbacklauncher
 
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
 import androidx.leanback.widget.BaseGridView
 import androidx.leanback.widget.VerticalGridView
@@ -75,9 +77,8 @@ internal class HomeNavigation(
         if (!showingApps) return false
         showingApps = false
         loadJob?.cancel()
-        appsGrid.visibility = View.GONE
         emptyMessage.visibility = View.GONE
-        home.visibility = View.VISIBLE
+        transitionTo(home, appsGrid)
         homeButton.isActivated = true
         appsButton.isActivated = false
         if (restoreFocus && homeFocus?.requestFocus() != true) homeButton.requestFocus()
@@ -88,14 +89,38 @@ internal class HomeNavigation(
         if (!showingApps) {
             home.findFocus()?.let { homeFocus = it }
             showingApps = true
-            home.visibility = View.INVISIBLE
-            appsGrid.visibility = View.VISIBLE
+            transitionTo(appsGrid, home)
             homeButton.isActivated = false
             appsButton.isActivated = true
             updateColumns()
             refreshApps()
         }
         appsButton.requestFocus()
+    }
+
+    private fun transitionTo(incoming: VerticalGridView, outgoing: VerticalGridView) {
+        incoming.animate().withEndAction(null).cancel()
+        outgoing.animate().withEndAction(null).cancel()
+        val wasVisible = incoming.visibility == View.VISIBLE
+        incoming.visibility = View.VISIBLE
+        incoming.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        outgoing.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        if (!wasVisible) incoming.alpha = 0f
+
+        incoming.animate()
+            .alpha(1f)
+            .setDuration(180L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+        outgoing.animate()
+            .alpha(0f)
+            .setDuration(180L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                outgoing.visibility = View.INVISIBLE
+                outgoing.alpha = 1f
+            }
+            .start()
     }
 
     private fun updateColumns() {
