@@ -321,7 +321,7 @@ class HiddenPreferenceFragment : LeanbackPreferenceFragmentCompat() {
 class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
     RecommendationsPreferenceManager.LoadRecommendationPackagesCallback {
     private var mPreferenceManager: RecommendationsPreferenceManager? = null
-    private lateinit var appSources: PreferenceCategory
+    private val appSources = mutableListOf<Preference>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -348,14 +348,14 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
                 true
             }
         })
-        appSources = PreferenceCategory(context)
-        screen.addPreference(appSources)
         preferenceScreen = screen
     }
 
     override fun onRecommendationPackagesLoaded(info: List<RecommendationsPreferenceManager.PackageInfo>?) {
-        if (!isAdded || !::appSources.isInitialized) return
-        appSources.removeAll()
+        if (!isAdded) return
+        val screen = preferenceScreen ?: return
+        appSources.forEach(screen::removePreference)
+        appSources.clear()
         val context = preferenceManager.context
         for (source in info.orEmpty()) {
             val pkg = source.packageName ?: continue
@@ -384,15 +384,16 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
                     true
                 }
             }
-            appSources.addPreference(preference)
+            appSources.add(preference)
         }
-        if (appSources.preferenceCount == 0) {
-            appSources.addPreference(Preference(context).apply {
+        if (appSources.isEmpty()) {
+            appSources.add(Preference(context).apply {
                 setTitle(R.string.rec_soures_empty)
                 isEnabled = false
                 isSelectable = false
             })
         }
+        appSources.forEach(screen::addPreference)
     }
 
     private fun openJellyfinSettings() {

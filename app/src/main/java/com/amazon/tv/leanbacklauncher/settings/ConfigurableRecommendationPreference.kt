@@ -20,6 +20,7 @@ internal class ConfigurableRecommendationPreference(
     override fun onBindViewHolder(holder: PreferenceViewHolder) {
         super.onBindViewHolder(holder)
         val row = holder.itemView as ViewGroup
+        row.setPaddingRelative(row.paddingStart, row.paddingTop, row.paddingStart, row.paddingBottom)
         row.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
         val button = holder.findViewById(R.id.recommendation_settings_button) as ImageButton
         button.contentDescription = context.getString(R.string.rec_configure_app, title)
