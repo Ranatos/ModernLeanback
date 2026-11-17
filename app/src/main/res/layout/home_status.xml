@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="40dp"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:background="@drawable/home_navigation_background"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:padding="3dp">
+
+        <ImageButton
+            android:id="@+id/home_network_button"
+            style="@style/HomeStatusButton"
+            android:contentDescription="@string/settings_network"
+            android:src="@drawable/home_material_wifi" />
+
+        <ImageButton
+            android:id="@+id/home_edit_button"
+            style="@style/HomeStatusButton"
+            android:contentDescription="@string/home_edit_launcher"
+            android:src="@drawable/home_material_edit" />
+
+        <ImageButton
+            android:id="@+id/home_settings_button"
+            style="@style/HomeStatusButton"
+            android:contentDescription="@string/system_settings"
+            android:src="@drawable/home_material_settings" />
+    </LinearLayout>
+
+    <com.amazon.tv.leanbacklauncher.clock.ClockView
+        android:id="@id/clock"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="14dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:textColor="@color/home_app_label_color"
+        android:textSize="18sp" />
+
+    <LinearLayout
+        android:id="@id/weather"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_marginStart="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@id/curTemp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:includeFontPadding="false"
+            android:textColor="@color/home_app_label_color"
+            android:textSize="16sp" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@id/weather_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="5dp"
+            android:scaleType="fitCenter" />
+    </LinearLayout>
+</LinearLayout>

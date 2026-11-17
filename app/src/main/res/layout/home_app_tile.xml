@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.amazon.tv.leanbacklauncher.apps.BannerView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="@dimen/home_app_tile_width"
+    android:layout_height="@dimen/home_app_tile_height"
+    android:clipChildren="false"
+    android:focusable="true"
+    android:focusableInTouchMode="true">
+
+    <ImageView
+        android:id="@id/banner_focused_frame"
+        android:layout_width="@dimen/home_app_icon_size"
+        android:layout_height="@dimen/home_app_icon_size"
+        android:layout_gravity="top|center_horizontal"
+        android:contentDescription="@null"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@id/app_banner"
+        android:layout_width="@dimen/home_app_icon_size"
+        android:layout_height="@dimen/home_app_icon_size"
+        android:layout_gravity="top|center_horizontal"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <ImageView
+        android:id="@id/edit_focused_frame"
+        android:layout_width="@dimen/home_app_icon_size"
+        android:layout_height="@dimen/home_app_icon_size"
+        android:layout_gravity="top|center_horizontal"
+        android:contentDescription="@null"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/home_app_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:importantForAccessibility="no"
+        android:maxLines="1"
+        android:textColor="@color/home_app_label_color"
+        android:textSize="13sp" />
+
+    <include layout="@layout/install_state_overlay" />
+</com.amazon.tv.leanbacklauncher.apps.BannerView>

@@ -32,6 +32,7 @@ import com.amazon.tv.firetv.leanbacklauncher.util.FireTVUtils
 import com.amazon.tv.firetv.leanbacklauncher.util.SharedPreferencesUtil
 import com.amazon.tv.leanbacklauncher.BuildConfig
 import com.amazon.tv.leanbacklauncher.LauncherApp
+import com.amazon.tv.leanbacklauncher.HomeAppearance
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.UpdateActivity
 import com.amazon.tv.leanbacklauncher.apps.AppsManager
@@ -465,6 +466,15 @@ class BannersPreferenceFragment : LeanbackPreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         // Load the prefs from an XML resource
         setPreferencesFromResource(R.xml.banners_prefs, rootKey)
+        for (key in listOf(HomeAppearance.APP_SHAPE, HomeAppearance.RECOMMENDATION_SHAPE)) {
+            findPreference<ListPreference>(key)?.apply {
+                isVisible = Util.isAmazonDev(requireContext())
+                setOnPreferenceChangeListener { _, _ ->
+                    SettingsFragment.needRestartHome = true
+                    true
+                }
+            }
+        }
         findPreference<EditTextPreference>(getString(R.string.pref_banner_focus_frame_color))?.apply {
             val color = hexStringColor(RowPreferences.getFrameColor(context))
             this.summary = "$color (#AARRGGBB)"
@@ -477,7 +487,7 @@ class BannersPreferenceFragment : LeanbackPreferenceFragmentCompat() {
 
     override fun onPreferenceTreeClick(preference: Preference?): Boolean {
         // refresh home broadcast
-        SettingsFragment.needRestartHome = true
+        if (preference !is ListPreference) SettingsFragment.needRestartHome = true
         return super.onPreferenceTreeClick(preference)
     }
 }

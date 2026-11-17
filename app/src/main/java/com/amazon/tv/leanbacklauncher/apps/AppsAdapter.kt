@@ -4,9 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.util.Log
 import android.view.LayoutInflater
@@ -17,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE
@@ -29,6 +34,7 @@ import com.amazon.tv.firetv.leanbacklauncher.util.SharedPreferencesUtil
 import com.amazon.tv.firetv.leanbacklauncher.util.SharedPreferencesUtil.Companion.instance
 import com.amazon.tv.leanbacklauncher.BuildConfig
 import com.amazon.tv.leanbacklauncher.EditableAppsRowView
+import com.amazon.tv.leanbacklauncher.HomeAppearance
 import com.amazon.tv.leanbacklauncher.LauncherViewHolder
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.animation.ViewDimmer
@@ -49,6 +55,8 @@ open class AppsAdapter(
     private val TAG by lazy { if (BuildConfig.DEBUG) ("[*]" + javaClass.simpleName).take(21) else javaClass.simpleName }
     private val mActionOpenLaunchPointListener: ActionOpenLaunchPointListener?
     private var mAppTypes = emptySet<AppCategory?>()
+    internal val usesAppTiles = AppCategory.SETTINGS !in appTypes &&
+        HomeAppearance.appShape(context) == HomeAppearance.AppShape.CIRCLE
     protected var mFilter: AppFilter
     protected var mAppsManager: AppsManager? = getInstance(context)
     protected var mFlaggedForResort: Boolean
@@ -205,29 +213,65 @@ open class AppsAdapter(
     open class AppBannerViewHolder(v: View, adapter: AppsAdapter?) : AppViewHolder(v, adapter) {
         private var mBackground: Drawable? = null
         private var mBannerView: ImageView? = null
+        private val appTitle: TextView? = v.findViewById(R.id.home_app_title)
         private val mOverlayHelper: InstallStateOverlayHelper = InstallStateOverlayHelper(v)
 
         override fun init(launchPoint: LaunchPoint?) {
             super.init(launchPoint)
             if (launchPoint != null && mBannerView != null) {
                 val drawable = launchPoint.bannerDrawable
-                if (drawable !is BitmapDrawable || drawable.bitmap.hasAlpha()) {
-                    // background for Logo images
-                    if (launchPoint.launchColor != 0)
-                        mBannerView?.setBackgroundColor(launchPoint.launchColor)
-                    else
-                        mBannerView?.background = mBackground
+                if (appTitle != null) {
+                    val packages = itemView.context.packageManager
+                    val icon = launchPoint.iconDrawable ?: launchPoint.packageName?.let { name ->
+                        try {
+                            packages.getApplicationIcon(name)
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            null
+                        }
+                    }
+                    val artwork = icon ?: drawable
+                    mBannerView?.let { image ->
+                        val inset = if (fillsIconTile(artwork)) 0 else image.layoutParams.width / 6
+                        image.setPadding(inset, inset, inset, inset)
+                        image.setImageDrawable(artwork)
+                        image.setBackgroundColor(ContextCompat.getColor(itemView.context, R.color.home_app_icon_surface))
+                    }
+                    appTitle.text = launchPoint.title
+                    itemView.contentDescription = launchPoint.title
                 } else {
-                    mBannerView?.background = null
+                    if (drawable !is BitmapDrawable || drawable.bitmap.hasAlpha()) {
+                        // Background for transparent logo images.
+                        if (launchPoint.launchColor != 0)
+                            mBannerView?.setBackgroundColor(launchPoint.launchColor)
+                        else
+                            mBannerView?.background = mBackground
+                    } else {
+                        mBannerView?.background = null
+                    }
+                    mBannerView?.contentDescription = launchPoint.title
+                    mBannerView?.setImageDrawable(drawable)
                 }
-                mBannerView?.contentDescription = launchPoint.title
-                mBannerView?.setImageDrawable(drawable)
                 if (launchPoint.isInstalling) {
                     mOverlayHelper.initOverlay(launchPoint)
                 } else {
                     mOverlayHelper.hideOverlay()
                 }
             }
+        }
+
+        @Suppress("DEPRECATION")
+        private fun fillsIconTile(icon: Drawable?): Boolean {
+            val bitmap = (icon as? BitmapDrawable)?.bitmap ?: return icon?.opacity == PixelFormat.OPAQUE
+            if (!bitmap.hasAlpha()) return true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
+                return false
+            }
+            val right = bitmap.width - 1
+            val bottom = bitmap.height - 1
+            return Color.alpha(bitmap.getPixel(0, 0)) == 255 &&
+                Color.alpha(bitmap.getPixel(right, 0)) == 255 &&
+                Color.alpha(bitmap.getPixel(0, bottom)) == 255 &&
+                Color.alpha(bitmap.getPixel(right, bottom)) == 255
         }
 
         fun init(title: CharSequence?, banner: Drawable?, launchColor: Int) {
@@ -449,7 +493,7 @@ open class AppsAdapter(
         if (mAppTypes.contains(AppCategory.SETTINGS)) {
             return 2
         }
-        return if (launchPoint.hasBanner()) {
+        return if (usesAppTiles || launchPoint.hasBanner()) {
             0
         } else 1
     }
@@ -458,8 +502,8 @@ open class AppsAdapter(
         val holder: AppViewHolder
         return when (viewType) {
             0 -> {
-                holder =
-                    AppBannerViewHolder(mInflater.inflate(R.layout.app_banner, parent, false), this)
+                val layout = if (usesAppTiles) R.layout.home_app_tile else R.layout.app_banner
+                holder = AppBannerViewHolder(mInflater.inflate(layout, parent, false), this)
                 holder
             }
             1 -> {

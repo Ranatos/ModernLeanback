@@ -8,6 +8,14 @@
 
     <include layout="@layout/wallpaper" />
 
+    <View
+        android:id="@+id/home_wallpaper_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/home_wallpaper_scrim"
+        android:importantForAccessibility="no"
+        android:visibility="gone" />
+
     <ImageView
         android:id="@id/click_circle_layer"
         android:layout_width="fill_parent"

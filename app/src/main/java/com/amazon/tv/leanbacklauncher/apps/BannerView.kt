@@ -29,8 +29,6 @@ class BannerView @JvmOverloads constructor(
     defStyle: Int = 0
 ) : FrameLayout(context!!, attrs, defStyle), OnLongClickListener, DimmableItem,
     ParticipatesInLaunchAnimation, ParticipatesInScrollAnimation, OnEditModeChangedListener {
-    private var sOutline // was static
-            : RoundedRectOutlineProvider? = null
     private var mAppBanner: View? = null
     var viewDimmer: ViewDimmer? = null
         private set
@@ -51,10 +49,6 @@ class BannerView @JvmOverloads constructor(
         mEditModeManager = EditModeManager.instance
         isSelected = false
         setOnLongClickListener(this)
-        if (sOutline == null) {
-            //sOutline = RoundedRectOutlineProvider((float) getResources().getDimensionPixelOffset(R.dimen.banner_corner_radius))
-            sOutline = RoundedRectOutlineProvider(RowPreferences.getCorners(context!!).toFloat())
-        }
     }
 
     // TODO
@@ -62,6 +56,11 @@ class BannerView @JvmOverloads constructor(
     override fun onFinishInflate() {
         super.onFinishInflate()
         val ctx = context
+        val tileTitle = findViewById<TextView>(R.id.home_app_title)
+        if (tileTitle != null) {
+            configureAppTile(tileTitle)
+            return
+        }
         val width = resources.getDimensionPixelSize(R.dimen.banner_width)
         val height = resources.getDimensionPixelSize(R.dimen.banner_height)
         val scale = RowPreferences.getBannersSize(ctx) // 50 - 200
@@ -71,18 +70,21 @@ class BannerView @JvmOverloads constructor(
         viewDimmer = ViewDimmer(this)
         mAppBanner = findViewById(R.id.app_banner)
         mInstallStateOverlay = findViewById(R.id.install_state_overlay)
+        val radius = if (mAppBanner is ImageView || findViewById<View>(R.id.banner_icon) != null)
+            HomeAppearance.appBannerRadius(ctx) else RowPreferences.getCorners(ctx).toFloat()
+        val outline = RoundedRectOutlineProvider(radius)
         if (mAppBanner is ImageView) {
-            mAppBanner?.outlineProvider = sOutline
+            mAppBanner?.outlineProvider = outline
             mAppBanner?.clipToOutline = true
             viewDimmer?.addDimTarget(mAppBanner as ImageView?)
         } else {
             if (mAppBanner is LinearLayout) {
-                mAppBanner?.outlineProvider = sOutline
+                mAppBanner?.outlineProvider = outline
                 mAppBanner?.clipToOutline = true
             }
             val inputBannerView = findViewById<View>(R.id.input_banner)
             inputBannerView?.let {
-                it.outlineProvider = sOutline
+                it.outlineProvider = outline
                 it.clipToOutline = true
             }
             var bannerView = findViewById<View>(R.id.banner_icon)
@@ -95,7 +97,7 @@ class BannerView @JvmOverloads constructor(
             }
             bannerView = findViewById(R.id.input_image)
             if (bannerView is ImageView) {
-                bannerView.setOutlineProvider(sOutline)
+                bannerView.setOutlineProvider(outline)
                 bannerView.setClipToOutline(true)
                 viewDimmer?.addDimTarget(bannerView)
             }
@@ -108,8 +110,6 @@ class BannerView @JvmOverloads constructor(
             }
         }
         viewDimmer?.setDimLevelImmediate()
-        val radius = RowPreferences.getCorners(ctx)
-            .toFloat() // (float) getResources().getDimensionPixelOffset(R.dimen.banner_corner_radius);
         var stroke = 2 // fixed width for edit frame
         var color = ContextCompat.getColor(ctx, R.color.edit_selection_indicator_color)
         var gd: GradientDrawable?
@@ -156,6 +156,53 @@ class BannerView @JvmOverloads constructor(
             gd.setStroke(stroke * scale / 100, color) // setStroke(10, Color.BLACK)
             gd.cornerRadius = radius // setCornerRadius(10f)
             mFocusFrame?.setImageDrawable(gd) // set new focus frame drawable
+        }
+    }
+
+    private fun configureAppTile(title: TextView) {
+        val scale = RowPreferences.getBannersSize(context)
+        fun scaled(resource: Int) = resources.getDimensionPixelSize(resource) * scale / 100
+        layoutParams.width = scaled(R.dimen.home_app_tile_width)
+        layoutParams.height = scaled(R.dimen.home_app_tile_height)
+        val iconSize = scaled(R.dimen.home_app_icon_size)
+        val density = resources.displayMetrics.density
+        val frameStroke = RowPreferences.getFrameWidth(context)
+            .coerceIn(density.toInt().coerceAtLeast(1), (3 * density).toInt().coerceAtLeast(1))
+        val gap = (2 * density).toInt()
+        val icon = findViewById<ImageView>(R.id.app_banner)
+        mAppBanner = icon
+        mInstallStateOverlay = findViewById(R.id.install_state_overlay)
+        val iconTop = frameStroke + gap
+        val inset = iconSize / 6
+        icon.layoutParams = (icon.layoutParams as LayoutParams).apply {
+            width = iconSize
+            height = iconSize
+            topMargin = iconTop
+        }
+        icon.setPadding(inset, inset, inset, inset)
+        icon.outlineProvider = RoundedRectOutlineProvider(iconSize / 2f)
+        icon.clipToOutline = true
+
+        fun setupFrame(id: Int, color: Int): ImageView = findViewById<ImageView>(id).apply {
+            val size = iconSize + 2 * iconTop
+            layoutParams = (layoutParams as LayoutParams).apply {
+                width = size
+                height = size
+            }
+            setImageDrawable(GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.TRANSPARENT)
+                setStroke(frameStroke, color)
+            })
+        }
+        mFocusFrame = setupFrame(R.id.banner_focused_frame, RowPreferences.getFrameColor(context))
+        mEditFocusFrame = setupFrame(
+            R.id.edit_focused_frame, ContextCompat.getColor(context, R.color.edit_selection_indicator_color)
+        )
+        viewDimmer = ViewDimmer(this).apply {
+            addDimTarget(icon)
+            addDimTarget(title)
+            setDimLevelImmediate()
         }
     }
 

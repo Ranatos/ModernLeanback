@@ -52,6 +52,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.firetv.leanbacklauncher.apps.AppInfoActivity
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
+import com.amazon.tv.firetv.leanbacklauncher.util.FireTVUtils
+import com.amazon.tv.firetv.leanbacklauncher.util.SettingsUtil.SettingsType
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowType
 import com.amazon.tv.firetv.tvrecommendations.NotificationListenerMonitor
 import com.amazon.tv.leanbacklauncher.SearchOrbView.SearchLaunchListener
@@ -360,6 +362,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
         val appContext = applicationContext
         setContentView(R.layout.activity_main)
+        if (Util.isAmazonDev(this)) findViewById<View>(R.id.home_wallpaper_scrim).visibility = View.VISIBLE
 
         if (Partner.get(this).showLiveTvOnStartUp() && checkFirstRunAfterBoot()) {
             val tvIntent = Intent("android.intent.action.VIEW", TvContract.buildChannelUri(0))
@@ -1231,6 +1234,10 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 }
                 if (!success) {
                     clearWidget(appWidgetId)
+                    if (Util.isAmazonDev(this)) {
+                        addHomeStatus(wrap)
+                        return
+                    }
                     // clock
                     wrap.addView(LayoutInflater.from(this).inflate(R.layout.clock, wrap, false))
                     val typeface = ResourcesCompat.getFont(this, R.font.sfuidisplay_thin)
@@ -1291,6 +1298,32 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 wrap.addView(mAppWidgetHostView)
             }
         }
+    }
+
+    private fun addHomeStatus(wrapper: ViewGroup) {
+        val status = LayoutInflater.from(this).inflate(R.layout.home_status, wrapper, false)
+        wrapper.addView(status)
+        status.findViewById<View>(R.id.home_edit_button).setOnClickListener { startSettings() }
+        val systemSettingsIntent = FireTVUtils.systemSettingsIntent.takeIf {
+            it.resolveActivity(packageManager) != null
+        } ?: Intent(Settings.ACTION_SETTINGS)
+        status.findViewById<View>(R.id.home_settings_button).apply {
+            if (systemSettingsIntent.resolveActivity(packageManager) != null) {
+                setOnClickListener { startActivity(systemSettingsIntent) }
+            } else {
+                visibility = View.GONE
+            }
+        }
+        val networkIntent = getInstance(applicationContext)?.getSettingsLaunchPoints(false)
+            ?.firstOrNull { it.settingsType == SettingsType.WIFI.code }?.launchIntent
+        status.findViewById<View>(R.id.home_network_button).apply {
+            if (networkIntent != null) {
+                setOnClickListener { startActivity(networkIntent) }
+            } else {
+                visibility = View.GONE
+            }
+        }
+        initializeWeather()
     }
 
     private fun startSettings() {

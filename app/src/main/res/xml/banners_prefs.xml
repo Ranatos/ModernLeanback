@@ -4,6 +4,22 @@
     android:title="@string/banners_prefs_title">
     <PreferenceCategory>
 
+        <ListPreference
+            android:defaultValue="circle"
+            android:entries="@array/home_app_shapes"
+            android:entryValues="@array/home_app_shape_values"
+            android:key="home_app_shape"
+            android:title="@string/home_app_shape_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:defaultValue="rounded"
+            android:entries="@array/home_recommendation_shapes"
+            android:entryValues="@array/home_recommendation_shape_values"
+            android:key="home_recommendation_shape"
+            android:title="@string/home_recommendation_shape_title"
+            app:useSimpleSummaryProvider="true" />
+
         <EditTextPreference
             android:defaultValue="100"
             android:key="@string/pref_banner_size"

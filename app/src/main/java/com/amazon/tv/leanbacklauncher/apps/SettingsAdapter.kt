@@ -1,16 +1,21 @@
 package com.amazon.tv.leanbacklauncher.apps
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Message
+import android.provider.Settings
 import androidx.core.content.res.ResourcesCompat
 import com.amazon.tv.firetv.leanbacklauncher.apps.AppCategory
+import com.amazon.tv.firetv.leanbacklauncher.util.FireTVUtils
+import com.amazon.tv.firetv.leanbacklauncher.util.SettingsUtil.SettingsType
 import com.amazon.tv.leanbacklauncher.BuildConfig
 import com.amazon.tv.leanbacklauncher.R
+import com.amazon.tv.leanbacklauncher.util.Util
 import java.lang.ref.WeakReference
 import java.util.*
 
@@ -19,6 +24,23 @@ class SettingsAdapter(context: Context?, private val mConnectivityListener: Conn
     private val mHandler: Handler = NetworkUpdateHandler(this)
     private var mNetResources: Resources? = null
     private var mNetResourcesSet = false
+
+    init {
+        if (Util.isAmazonDev(mContext)) {
+            val defaultFilter = mFilter
+            val fireSettings = FireTVUtils.systemSettingsIntent.component
+            val androidSettings = Intent(Settings.ACTION_SETTINGS).resolveActivity(mContext.packageManager)
+            mFilter = object : AppFilter() {
+                override fun include(point: LaunchPoint?): Boolean {
+                    val component = point?.launchIntent?.component
+                    return defaultFilter.include(point) &&
+                        point?.settingsType != SettingsType.WIFI.code &&
+                        point?.settingsType != SettingsType.APP_CONFIGURE.code &&
+                        (component == null || (component != fireSettings && component != androidSettings))
+                }
+            }
+        }
+    }
 
 //    companion object {
 //        private val TAG by lazy {

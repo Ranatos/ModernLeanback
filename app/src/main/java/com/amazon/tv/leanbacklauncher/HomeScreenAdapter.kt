@@ -14,6 +14,8 @@ import android.view.View.OnLayoutChangeListener
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.leanback.widget.BaseGridView
+import androidx.leanback.widget.ViewHolderTask
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.firetv.leanbacklauncher.apps.AppCategory
 import com.amazon.tv.firetv.leanbacklauncher.apps.FavoritesAdapter
@@ -35,6 +37,7 @@ import com.amazon.tv.leanbacklauncher.apps.ConnectivityListener.Companion.readCo
 import com.amazon.tv.leanbacklauncher.inputs.InputsAdapter
 import com.amazon.tv.leanbacklauncher.notifications.*
 import com.amazon.tv.leanbacklauncher.util.Preconditions
+import com.amazon.tv.leanbacklauncher.util.Util
 import com.amazon.tv.leanbacklauncher.widget.EditModeView
 import java.io.PrintWriter
 import java.util.*
@@ -49,6 +52,7 @@ class HomeScreenAdapter(
     OnEditModeChangedListener {
 //    private val TAG by lazy { if (BuildConfig.DEBUG) ("[*]" + javaClass.simpleName).take(21) else javaClass.simpleName }
     private var mActiveItemIndex = -1
+    private val modernHome = Util.isAmazonDev(context)
     private val mAllRowsList: ArrayList<HomeScreenRow> = ArrayList<HomeScreenRow>(7)
     private val mAppsManager: AppsManager? = getInstance(context)
     private var mAssistantIcon: Drawable? = null
@@ -245,7 +249,7 @@ class HomeScreenAdapter(
             null,
             null,
             R.dimen.home_scroll_size_settings,
-            false
+            modernHome
         )
         // TODO Notifications view... buildRow(RowType.ACTUAL_NOTIFICATIONS, position++, null, null, null, R.dimen.home_scroll_size_notifications, false);
 
@@ -342,26 +346,49 @@ class HomeScreenAdapter(
         mRow.let { row ->
             when (row.type) {
                 RowType.SEARCH -> {
-                    view = mInflater.inflate(R.layout.home_search_orb, parent, false)
-                    mHeaders.put(row.type.code, view)
-                    mSearch = view as SearchOrbView
-                    mSearch?.let {
-                        mAppsManager?.setSearchPackageChangeListener(it, it.searchPackageName)
-                        if (it.isKatnissPackagePresent) {
-                            it.showSearch()
-                            it.updateAssistantIcon(mAssistantIcon)
-                            it.updateSearchSuggestions(mAssistantSuggestions)
-                        } else {
-                            if (it.isAssistPackagePresent)
+                    if (modernHome) {
+                        val grid = parent as BaseGridView
+                        view = mInflater.inflate(R.layout.home_navigation, parent, false)
+                        mHeaders.put(row.type.code, view)
+                        view.findViewById<View>(R.id.home_start_button).apply {
+                            isActivated = true
+                            setOnClickListener {
+                                val recommendations = getRowIndex(RowType.NOTIFICATIONS.code)
+                                focusHomeRow(grid, if (recommendations >= 0) recommendations else firstAppRow())
+                            }
+                        }
+                        view.findViewById<View>(R.id.home_apps_button).setOnClickListener {
+                            focusHomeRow(grid, firstAppRow())
+                        }
+                    } else {
+                        view = mInflater.inflate(R.layout.home_search_orb, parent, false)
+                        mHeaders.put(row.type.code, view)
+                        mSearch = view as SearchOrbView
+                        mSearch?.let {
+                            mAppsManager?.setSearchPackageChangeListener(it, it.searchPackageName)
+                            if (it.isKatnissPackagePresent) {
                                 it.showSearch()
-                            else
+                                it.updateAssistantIcon(mAssistantIcon)
+                                it.updateSearchSuggestions(mAssistantSuggestions)
+                            } else if (it.isAssistPackagePresent) {
+                                it.showSearch()
+                            } else {
                                 it.hideSearch()
+                            }
                         }
                     }
                 }
                 RowType.NOTIFICATIONS -> {
                     view = mInflater.inflate(R.layout.home_notification_row, parent, false)
                     val notifList: NotificationRowView? = view.findViewById(R.id.list)
+                    if (modernHome) {
+                        view.layoutParams.height = view.resources.getDimensionPixelSize(R.dimen.home_media_row_height)
+                        view.findViewById<View>(R.id.home_media_heading).visibility = View.VISIBLE
+                        notifList?.let {
+                            val spacing = it.resources.getDimensionPixelSize(R.dimen.home_media_row_top)
+                            it.setPaddingRelative(it.paddingStart, spacing, it.paddingEnd, it.paddingBottom)
+                        }
+                    }
                     val homeScreenView: HomeScreenView? =
                         view.findViewById(R.id.home_screen_messaging)
                     if (!(notifList == null || homeScreenView == null)) {
@@ -399,6 +426,24 @@ class HomeScreenAdapter(
 
     override fun onBindViewHolder(holder: HomeViewHolder, position: Int) {
         holder.itemView.isActivated = position == mActiveItemIndex
+    }
+
+    private fun firstAppRow(): Int = mVisRowsList.indexOfFirst {
+        it.adapter is AppsAdapter && it.type != RowType.SETTINGS
+    }
+
+    private fun focusHomeRow(grid: BaseGridView, index: Int) {
+        if (index < 0) return
+        grid.setSelectedPositionSmooth(index, object : ViewHolderTask {
+            override fun run(viewHolder: RecyclerView.ViewHolder) {
+                val row = viewHolder.itemView.findViewById<BaseGridView>(R.id.list) ?: return
+                row.setSelectedPosition(0, object : ViewHolderTask {
+                    override fun run(viewHolder: RecyclerView.ViewHolder) {
+                        viewHolder.itemView.requestFocus()
+                    }
+                })
+            }
+        })
     }
 
     override fun onFailedToRecycleView(holder: HomeViewHolder): Boolean {
@@ -498,7 +543,9 @@ class HomeScreenAdapter(
             val cardSpacing = res.getDimensionPixelOffset(R.dimen.inter_card_spacing)
 
             val size = getBannersSize(mMainActivity)
-            val rowHeight = res.getDimension(R.dimen.banner_height).toInt() * size / 100
+            val height = if ((row.adapter as? AppsAdapter)?.usesAppTiles == true)
+                R.dimen.home_app_tile_height else R.dimen.banner_height
+            val rowHeight = res.getDimensionPixelSize(height) * size / 100
             val userMax: Int
             group.setScaledWhenUnfocused(true)
 

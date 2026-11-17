@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_edit_launcher">Launcher-Einstellungen</string>
+    <string name="modern_home_label">Startseite</string>
+    <string name="modern_home_recommendations">Für dich</string>
+    <string name="home_app_shape_title">Form der App-Kacheln</string>
+    <string name="home_recommendation_shape_title">Ecken der Empfehlungskarten</string>
+    <string name="home_shape_circle">Runde Symbole</string>
+    <string name="home_shape_rounded">Weich gerundet</string>
+    <string name="home_shape_original">Original</string>
+</resources>

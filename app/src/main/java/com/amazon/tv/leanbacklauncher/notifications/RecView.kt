@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import com.amazon.tv.leanbacklauncher.DimmableItem
+import com.amazon.tv.leanbacklauncher.HomeAppearance
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.RoundedRectOutlineProvider
 import com.amazon.tv.leanbacklauncher.animation.ParticipatesInLaunchAnimation
@@ -620,7 +621,6 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     companion object {
-        private var sOutline: RoundedRectOutlineProvider? = null
         private val sPaint = Paint()
         private val sRect = RectF()
     }
@@ -630,11 +630,11 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         id = R.id.card
         isFocusable = true
         val launcherConfiguration = LauncherConfiguration.getInstance()
-        if (launcherConfiguration != null && launcherConfiguration.isRoundCornersEnabled) {
-            if (sOutline == null) { // sOutline = RoundedRectOutlineProvider(resources.getDimensionPixelOffset(R.dimen.notif_card_corner_radius).toFloat())
-                sOutline = RoundedRectOutlineProvider(RowPreferences.getCorners(context).toFloat())
-            }
-            outlineProvider = sOutline
+        val modernCorners = HomeAppearance.hasRoundedRecommendations(context)
+        if (modernCorners || launcherConfiguration?.isRoundCornersEnabled == true) {
+            val radius = if (modernCorners) resources.getDimension(R.dimen.home_artwork_corner_radius)
+                else RowPreferences.getCorners(context).toFloat()
+            outlineProvider = RoundedRectOutlineProvider(radius)
             clipToOutline = true
         }
         mDimmer = ViewDimmer(this)
