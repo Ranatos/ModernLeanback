@@ -28,12 +28,6 @@
 
         <EditTextPreference
             android:defaultValue="8"
-            android:key="@string/pref_banner_corner_radius"
-            android:title="@string/banners_corners_radius"
-            app:useSimpleSummaryProvider="true" />
-
-        <EditTextPreference
-            android:defaultValue="8"
             android:key="@string/pref_banner_frame_stroke"
             android:title="@string/banners_frame_width"
             app:useSimpleSummaryProvider="true" />

@@ -14,8 +14,8 @@ import android.view.ViewGroup
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
-import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import com.amazon.tv.leanbacklauncher.DimmableItem
 import com.amazon.tv.leanbacklauncher.HomeAppearance
 import com.amazon.tv.leanbacklauncher.R
@@ -633,7 +633,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         val modernCorners = HomeAppearance.hasRoundedRecommendations(context)
         if (modernCorners || launcherConfiguration?.isRoundCornersEnabled == true) {
             val radius = if (modernCorners) resources.getDimension(R.dimen.home_artwork_corner_radius)
-                else RowPreferences.getCorners(context).toFloat()
+                else context.resources.getDimension(R.dimen.banner_corner_radius)
             outlineProvider = RoundedRectOutlineProvider(radius)
             clipToOutline = true
         }
@@ -643,7 +643,6 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mPackageManager = getContext().packageManager
 
         val res = context.resources
-        val font = context.getString(R.string.font)
         mBackground = ContextCompat.getDrawable(context, R.drawable.rec_card_background)
         mImageMinWidth = res.getDimensionPixelSize(R.dimen.notif_card_img_min_width)
         mImageMaxWidth = res.getDimensionPixelSize(R.dimen.notif_card_img_max_width)
@@ -658,7 +657,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mGapBetweenSourceNameAndBadge = res.getDimensionPixelOffset(R.dimen.notif_card_info_badge_start_margin)
         mBadgeSize = res.getDimensionPixelSize(R.dimen.notif_card_extra_badge_size)
         mBadgeMarginBottom = res.getDimensionPixelOffset(R.dimen.notif_card_info_badge_bottom_margin)
-        mTypeface = Typeface.create(font, Typeface.NORMAL)
+        mTypeface = ResourcesCompat.getFont(context, R.font.product_sans_regular) ?: Typeface.DEFAULT
         mBackgroundColor = ContextCompat.getColor(context, R.color.notif_background_color)
         val sourceNameTextSize = res.getDimension(R.dimen.notif_card_source_text_size)
         val sourceNameTextColor = ContextCompat.getColor(context, R.color.notif_source_text_color)

@@ -376,7 +376,7 @@ class SearchOrbView(context: Context, attrs: AttributeSet?) : FrameLayout(contex
         val v = if (switchViews) mSwitcher!!.nextView else mSwitcher!!.currentView
         if (v is TextView) {
             v.setTextColor(if (focused) mFocusedColor else mUnfocusedColor)
-            v.setTypeface(null, Typeface.ITALIC)
+            v.setTypeface(v.typeface, Typeface.ITALIC)
         }
         when (animType) {
             1 -> {

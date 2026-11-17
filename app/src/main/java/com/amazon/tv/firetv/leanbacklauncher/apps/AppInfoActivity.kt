@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.fragment.app.FragmentActivity
 import androidx.leanback.app.GuidedStepSupportFragment
 import com.amazon.tv.firetv.leanbacklauncher.apps.AppInfoFragment.Companion.newInstance
+import com.amazon.tv.leanbacklauncher.util.ProductSans
 
 class AppInfoActivity : FragmentActivity() {
     private var icon: Drawable? = null
@@ -17,6 +18,7 @@ class AppInfoActivity : FragmentActivity() {
     private var desc: String? = null
 
     public override fun onCreate(savedInstanceState: Bundle?) {
+        ProductSans.installSettingsInflater(layoutInflater)
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             pkg = intent.extras?.getString("pkg")

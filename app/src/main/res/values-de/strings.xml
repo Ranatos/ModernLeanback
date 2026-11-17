@@ -149,7 +149,6 @@ Rufe die Einstellungen auf, um sie zu aktivieren"</string>
     <string name="app_info_settings">App-Einstellungen</string>
     <string name="app_info_unhide_app">Im Launcher wieder einblenden</string>
     <string name="app_releases">Alle Versionen gibt es unter</string>
-    <string name="banners_corners_radius">Eckenradius (px)</string>
     <string name="banners_frame_color">Rahmenfarbe</string>
     <string name="banners_frame_color_desc">Du kannst einen Hexwert wie #RRGGBB oder einen englischen Farbnamen wie red, blue oder gray eingeben.</string>
     <string name="banners_frame_width">Rahmenbreite (px)</string>

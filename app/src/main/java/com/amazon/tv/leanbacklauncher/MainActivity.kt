@@ -42,7 +42,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatImageView
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.net.toUri
 import androidx.core.view.isNotEmpty
 import androidx.leanback.widget.BaseGridView
@@ -72,7 +71,6 @@ import com.amazon.tv.leanbacklauncher.animation.ParticipatesInLaunchAnimation
 import com.amazon.tv.leanbacklauncher.apps.AppsManager.Companion.getInstance
 import com.amazon.tv.leanbacklauncher.apps.BannerView
 import com.amazon.tv.leanbacklauncher.apps.OnEditModeChangedListener
-import com.amazon.tv.leanbacklauncher.clock.ClockView
 import com.amazon.tv.leanbacklauncher.logging.LeanbackLauncherEventLogger
 import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
 import com.amazon.tv.leanbacklauncher.integrations.HttpStatus
@@ -1240,11 +1238,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                     }
                     // clock
                     wrap.addView(LayoutInflater.from(this).inflate(R.layout.clock, wrap, false))
-                    val typeface = ResourcesCompat.getFont(this, R.font.sfuidisplay_thin)
-                    val clockView: TextView? = findViewById<View>(R.id.clock) as ClockView?
-                    typeface?.let {
-                        clockView?.typeface = typeface
-                    }
                     // settings
                     val settingsVG: ViewGroup? =
                         findViewById<View>(R.id.settings) as LinearLayout?

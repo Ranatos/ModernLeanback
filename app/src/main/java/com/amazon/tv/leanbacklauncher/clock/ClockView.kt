@@ -11,6 +11,8 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import android.util.AttributeSet
 import android.widget.TextClock
+import androidx.core.content.res.ResourcesCompat
+import com.amazon.tv.leanbacklauncher.R
 import java.text.SimpleDateFormat
 
 class ClockView @JvmOverloads constructor(
@@ -58,6 +60,13 @@ class ClockView @JvmOverloads constructor(
     }
 
     init {
+        val fontFamily = this.context.obtainStyledAttributes(attrs, intArrayOf(android.R.attr.fontFamily))
+        val face = try {
+            fontFamily.getResourceId(0, R.font.product_sans_light)
+        } finally {
+            fontFamily.recycle()
+        }
+        typeface = ResourcesCompat.getFont(this.context, face)
         mIntentReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 val action = intent.action

@@ -249,26 +249,6 @@ object RowPreferences {
     }
 
     @JvmStatic
-    fun getCorners(context: Context): Int {
-        val pref = PreferenceManager.getDefaultSharedPreferences(context)
-        val targetCorners = context.resources.getDimensionPixelOffset(R.dimen.banner_corner_radius)
-        return pref.getString(
-            context.getString(R.string.pref_banner_corner_radius),
-            targetCorners.toString()
-        )?.toIntOrNull() ?: targetCorners
-    }
-
-    @JvmStatic
-    fun setCorners(context: Context?, radius: Int): Boolean {
-        val pref = PreferenceManager.getDefaultSharedPreferences(context)
-        // if (radius > 0)
-        pref.edit()
-            .putString(context?.getString(R.string.pref_banner_corner_radius), radius.toString())
-            .apply()
-        return true
-    }
-
-    @JvmStatic
     fun getFrameWidth(context: Context): Int {
         val pref = PreferenceManager.getDefaultSharedPreferences(context)
         val targetStroke = context.resources.getDimensionPixelSize(R.dimen.banner_frame_stroke)
@@ -358,7 +338,6 @@ object RowPreferences {
         val list = listOf(
             context.getString(R.string.pref_banner_focus_frame_color),
             context.getString(R.string.pref_banner_frame_stroke),
-            context.getString(R.string.pref_banner_corner_radius),
             context.getString(R.string.pref_banner_size),
             context.getString(R.string.pref_max_games_rows),
             context.getString(R.string.pref_max_music_rows),

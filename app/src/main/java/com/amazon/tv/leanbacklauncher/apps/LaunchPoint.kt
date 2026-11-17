@@ -5,10 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.TextUtils
+import android.util.TypedValue
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.palette.graphics.Palette
@@ -23,8 +25,14 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
+import java.io.IOException
 import java.util.*
+import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 import androidx.core.graphics.drawable.toDrawable
+
+private const val ANDROID_MANIFEST = "AndroidManifest.xml"
+private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
 class LaunchPoint {
     var title: String? = null
@@ -35,6 +43,8 @@ class LaunchPoint {
     var contentDescription: String? = null
     private var mHasBanner = false
     var iconDrawable: Drawable? = null
+    private var roundIconLoaded = false
+    private var roundIcon: Drawable? = null
     var installProgressPercent = 0
     var installStateStringResId = 0
         private set
@@ -249,6 +259,52 @@ class LaunchPoint {
         return this
     }
 
+    internal fun loadRoundIcon(packages: PackageManager): Drawable? {
+        val name = packageName ?: return null
+        if (roundIconLoaded) return roundIcon
+
+        roundIconLoaded = true
+        roundIcon = try {
+            val app = packages.getApplicationInfo(name, 0)
+            val resources = packages.getResourcesForApplication(app)
+            val id = manifestRoundIcon(resources, app.icon).takeIf { it != 0 }
+                ?: namedRoundIcon(resources, app.icon, name)
+            if (id == 0) null else ResourcesCompat.getDrawable(resources, id, null)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: Resources.NotFoundException) {
+            null
+        }
+        return roundIcon
+    }
+
+    private fun manifestRoundIcon(resources: Resources, icon: Int): Int {
+        // Select the actual application's manifest if the AssetManager also contains system overlays.
+        val value = TypedValue()
+        if (icon != 0) resources.getValue(icon, value, true)
+        return try {
+            resources.assets.openXmlResourceParser(value.assetCookie, ANDROID_MANIFEST).use { manifest ->
+                while (manifest.next() != XmlPullParser.END_DOCUMENT) {
+                    if (manifest.eventType == XmlPullParser.START_TAG && manifest.name == "application") {
+                        return manifest.getAttributeResourceValue(ANDROID_NAMESPACE, "roundIcon", 0)
+                    }
+                }
+                0
+            }
+        } catch (_: IOException) {
+            0
+        } catch (_: XmlPullParserException) {
+            0
+        }
+    }
+
+    private fun namedRoundIcon(resources: Resources, icon: Int, packageName: String): Int {
+        if (icon == 0) return 0
+        val name = resources.getResourceEntryName(icon)
+        if (name.endsWith("_round")) return icon
+        return resources.getIdentifier("${name}_round", resources.getResourceTypeName(icon), packageName)
+    }
+
     fun addLaunchIntentFlags(flags: Int) {
         launchIntent?.addFlags(flags)
     }
@@ -263,6 +319,8 @@ class LaunchPoint {
         title = null
         contentDescription = null
         iconDrawable = null
+        roundIconLoaded = false
+        roundIcon = null
         launchColor = 0
         launchIntent = null
         mHasBanner = false

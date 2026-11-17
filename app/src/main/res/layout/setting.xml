@@ -40,7 +40,7 @@
         android:layout_width="@dimen/settings_card_width"
         android:layout_height="@dimen/settings_info_height"
         android:ellipsize="end"
-        android:fontFamily="@string/font"
+        android:fontFamily="@font/product_sans"
         android:gravity="center"
         android:maxLines="2"
         android:paddingLeft="@dimen/settings_text_padding"

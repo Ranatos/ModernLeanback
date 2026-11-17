@@ -28,7 +28,6 @@
     <string name="app_name">Leanback启动器</string>
     <string name="app_releases">历史版本</string>
     <string name="apps_order_pref_label">根据最近的使用情况自动排序</string>
-    <string name="banners_corners_radius">弧度 (px)</string>
     <string name="banners_frame_color_desc">以下值同样也可以作为颜色使用: #RRGGBB, red, blue, green, black, white, gray, cyan, magenta, yellow, lightgray, darkgray, grey, lightgrey, darkgrey, aqua, fuchsia, lime, maroon, navy, olive, purple, silver, teal.</string>
     <string name="banners_frame_color">边框颜色</string>
     <string name="banners_frame_width">边框宽度 (px)</string>

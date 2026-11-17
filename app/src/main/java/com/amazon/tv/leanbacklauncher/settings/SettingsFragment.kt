@@ -42,6 +42,7 @@ import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
 import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
 import com.amazon.tv.leanbacklauncher.integrations.OpenMeteo
 import com.amazon.tv.leanbacklauncher.util.Permission
+import com.amazon.tv.leanbacklauncher.util.ProductSans
 import com.amazon.tv.leanbacklauncher.util.Updater
 import com.amazon.tv.leanbacklauncher.util.Util
 import com.bumptech.glide.Glide
@@ -799,6 +800,7 @@ class WeatherPreferenceFragment : LeanbackPreferenceFragmentCompat() {
         val locale = Locale.getDefault()
         val countries = Locale.getISOCountries().sortedBy { Locale("", it).getDisplayCountry(locale) }
         val field = EditText(dialogContext).apply {
+            ProductSans.applyTo(this)
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT
             setHint(R.string.weather_search_hint)

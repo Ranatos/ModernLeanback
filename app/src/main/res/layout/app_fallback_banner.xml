@@ -48,7 +48,7 @@
             android:layout_width="fill_parent"
             android:layout_height="fill_parent"
             android:ellipsize="end"
-            android:fontFamily="@string/font"
+            android:fontFamily="@font/product_sans"
             android:gravity="start|center"
             android:maxLines="2"
             android:textColor="@color/banner_label_text_color"

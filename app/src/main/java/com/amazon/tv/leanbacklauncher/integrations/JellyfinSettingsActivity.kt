@@ -9,6 +9,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.AppCompatButton
+import androidx.appcompat.widget.AppCompatEditText
+import androidx.appcompat.widget.AppCompatTextView
 import androidx.lifecycle.lifecycleScope
 import com.amazon.tv.leanbacklauncher.R
 import kotlinx.coroutines.CancellationException
@@ -33,22 +36,22 @@ class JellyfinSettingsActivity : AppCompatActivity() {
             setPadding(padding, padding, padding, padding)
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        panel.addView(TextView(this).apply {
+        panel.addView(AppCompatTextView(this).apply {
             setText(R.string.jellyfin_resume_cards)
             textSize = 26f
         })
-        address = EditText(this).apply {
+        address = AppCompatEditText(this).apply {
             id = android.R.id.edit
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
             setHint(R.string.jellyfin_server)
         }
-        status = TextView(this)
-        connect = Button(this).apply {
+        status = AppCompatTextView(this)
+        connect = AppCompatButton(this).apply {
             setText(R.string.jellyfin_connect)
             setOnClickListener { pair() }
         }
-        disconnect = Button(this).apply {
+        disconnect = AppCompatButton(this).apply {
             setText(R.string.jellyfin_disconnect)
             setOnClickListener { disconnect() }
         }

@@ -5,6 +5,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.amazon.tv.leanbacklauncher.R
+import com.amazon.tv.leanbacklauncher.util.ProductSans
 
 class SettingsActivity : FragmentActivity(),
     PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
@@ -13,6 +14,7 @@ class SettingsActivity : FragmentActivity(),
     }
 
     public override fun onCreate(savedInstanceState: Bundle?) {
+        ProductSans.installSettingsInflater(layoutInflater)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
     }

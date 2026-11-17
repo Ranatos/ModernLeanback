@@ -8,11 +8,9 @@ import androidx.leanback.app.GuidedStepSupportFragment
 import androidx.leanback.widget.GuidanceStylist.Guidance
 import androidx.leanback.widget.GuidedAction
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.getBannersSize
-import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.getCorners
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.getFrameColor
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.getFrameWidth
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.setBannersSize
-import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.setCorners
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.setFrameColor
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.setFrameWidth
 import com.amazon.tv.leanbacklauncher.R
@@ -45,17 +43,6 @@ class LegacyBannersFragment : GuidedStepSupportFragment() {
                 .id(ACTION_SZ.toLong())
                 .title(R.string.banners_size)
                 .description(getBannersSize(activity).toString())
-                .descriptionEditable(true)
-                .descriptionEditInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)
-                .build()
-        )
-        actions.add(
-            GuidedAction.Builder(
-                activity
-            )
-                .id(ACTION_RAD.toLong())
-                .title(R.string.banners_corners_radius)
-                .description(getCorners(activity).toString())
                 .descriptionEditable(true)
                 .descriptionEditInputType(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_SIGNED)
                 .build()
@@ -112,15 +99,6 @@ class LegacyBannersFragment : GuidedStepSupportFragment() {
                 setBannersSize(activity, value)
                 refreshHome(activity)
             }
-            ACTION_RAD -> {
-                value = try {
-                    action.description.toString().toInt()
-                } catch (nfe: NumberFormatException) {
-                    getCorners(activity)
-                }
-                setCorners(activity, value)
-                refreshHome(activity)
-            }
             ACTION_FWD -> {
                 value = try {
                     action.description.toString().toInt()
@@ -153,7 +131,6 @@ class LegacyBannersFragment : GuidedStepSupportFragment() {
     companion object {
         /* Action ID definition */
         private const val ACTION_SZ = 0
-        private const val ACTION_RAD = 1
         private const val ACTION_FWD = 2
         private const val ACTION_FCL = 3
         private const val ACTION_BACK = 4

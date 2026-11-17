@@ -35,7 +35,7 @@
         android:layout_below="@id/empty_state_spinner"
         android:layout_centerHorizontal="true"
         android:layout_marginTop="@dimen/notif_row_empty_text_top_margin"
-        android:fontFamily="@string/regular_font"
+        android:fontFamily="@font/product_sans_regular"
         android:text="@string/recommendation_row_preparing_message"
         android:textAlignment="center"
         android:textColor="@color/notif_row_empty_msg_text_color"

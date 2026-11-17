@@ -71,7 +71,7 @@ class BannerView @JvmOverloads constructor(
         mAppBanner = findViewById(R.id.app_banner)
         mInstallStateOverlay = findViewById(R.id.install_state_overlay)
         val radius = if (mAppBanner is ImageView || findViewById<View>(R.id.banner_icon) != null)
-            HomeAppearance.appBannerRadius(ctx) else RowPreferences.getCorners(ctx).toFloat()
+            HomeAppearance.appBannerRadius(ctx) else resources.getDimension(R.dimen.banner_corner_radius)
         val outline = RoundedRectOutlineProvider(radius)
         if (mAppBanner is ImageView) {
             mAppBanner?.outlineProvider = outline

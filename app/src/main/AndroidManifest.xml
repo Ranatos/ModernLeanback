@@ -126,12 +126,12 @@
             android:excludeFromRecents="true"
             android:launchMode="singleInstance"
             android:screenOrientation="sensorLandscape"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
+            android:theme="@style/LauncherSecondaryTheme" />
 
         <activity
             android:name=".integrations.JellyfinSettingsActivity"
             android:exported="false"
-            android:theme="@style/Theme.AppCompat.NoActionBar" />
+            android:theme="@style/LauncherSecondaryTheme" />
 
         <service
             android:name="com.amazon.tv.leanbacklauncher.recommendations.NotificationsServiceV4"

@@ -2,7 +2,6 @@ package com.amazon.tv.leanbacklauncher
 
 import android.content.Context
 import androidx.preference.PreferenceManager
-import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import com.amazon.tv.leanbacklauncher.util.Util
 
 internal object HomeAppearance {
@@ -21,9 +20,9 @@ internal object HomeAppearance {
     }
 
     fun appBannerRadius(context: Context): Float {
-        val original = RowPreferences.getCorners(context).toFloat()
-        val rounded = context.resources.getDimension(R.dimen.home_app_banner_corner_radius)
-        return if (appShape(context) == AppShape.ROUNDED) maxOf(original, rounded) else original
+        val radius = if (appShape(context) == AppShape.ROUNDED) R.dimen.home_app_banner_corner_radius
+            else R.dimen.banner_corner_radius
+        return context.resources.getDimension(radius)
     }
 
     fun hasRoundedRecommendations(context: Context): Boolean =

@@ -30,7 +30,6 @@
     <string name="app_name">LeanbackOnFire</string>
     <string name="app_releases">Wszystkie wersje dostępne na</string>
     <string name="apps_order_pref_label">Sortuj automatycznie według ostatniego użycia</string>
-    <string name="banners_corners_radius">Corners Radius (px)</string>
     <string name="banners_frame_color_desc">Dla koloru akceptowane są również następujące wartości: #RRGGBB, czerwony, niebieski, zielony, czarny, biały, szary, cyjan, magenta, żółty, jasny szary, ciemny szary, szary, lekki szary, mocny szary, wodny, fuksja, limonkowy, bordowy, ciemnoniebieski, oliwkowy, fioletowy, srebrny, turkusowy.</string>
     <string name="banners_frame_color">Kolor Baneru</string>
     <string name="banners_frame_width">Szerokość Baneru (px)</string>

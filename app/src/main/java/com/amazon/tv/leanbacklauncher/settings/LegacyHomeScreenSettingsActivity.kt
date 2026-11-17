@@ -5,10 +5,12 @@ import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.leanback.app.GuidedStepSupportFragment
 import com.amazon.tv.leanbacklauncher.R
+import com.amazon.tv.leanbacklauncher.util.ProductSans
 
 class LegacyHomeScreenSettingsActivity : FragmentActivity() {
 
     public override fun onCreate(savedInstanceState: Bundle?) {
+        ProductSans.installSettingsInflater(layoutInflater)
         super.onCreate(savedInstanceState)
         window.decorView.setBackgroundColor(ResourcesCompat.getColor(resources, R.color.settings_dialog_bg_protection, null))
         if (savedInstanceState == null) {

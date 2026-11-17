@@ -56,7 +56,6 @@
     <string name="apps_order_pref_label">Sort automatically by recent usage</string>
     <string name="banners_prefs_title">Banners Appearance</string>
     <string name="banners_prefs_desc">Apps banners options</string>
-    <string name="banners_corners_radius">Corners Radius (px)</string>
     <string name="banners_frame_width">Frame Width (px)</string>
     <string name="banners_frame_color">Frame Color</string>
     <string name="banners_frame_color_desc">The following values are also accepted for color: #RRGGBB, red, blue, green, black, white, gray, cyan, magenta, yellow, lightgray, darkgray, grey, lightgrey, darkgrey, aqua, fuchsia, lime, maroon, navy, olive, purple, silver, teal.</string>
@@ -179,7 +178,6 @@
     <string name="now_playing_card_playing">Now Playing</string>
     <string name="now_playing_card_stopped">Stopped</string>
     <string name="orb_search_action">Search Action</string>
-    <string name="pref_banner_corner_radius" translatable="false">banner_corner_radius</string>
     <string name="pref_banner_focus_frame_color" translatable="false">banner_focus_frame_color</string>
     <string name="pref_banner_frame_stroke" translatable="false">banner_frame_stroke</string>
     <string name="pref_banner_size" translatable="false">banner_size</string>

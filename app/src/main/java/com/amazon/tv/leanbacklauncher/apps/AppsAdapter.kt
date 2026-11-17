@@ -5,12 +5,9 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.os.Build
 import android.os.Handler
 import android.util.Log
 import android.view.LayoutInflater
@@ -45,6 +42,7 @@ import com.amazon.tv.leanbacklauncher.util.CSyncTask
 import com.amazon.tv.leanbacklauncher.util.Lists
 import com.amazon.tv.leanbacklauncher.widget.RowViewAdapter
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 open class AppsAdapter(
     context: Context,
@@ -222,7 +220,8 @@ open class AppsAdapter(
                 val drawable = launchPoint.bannerDrawable
                 if (appTitle != null) {
                     val packages = itemView.context.packageManager
-                    val icon = launchPoint.iconDrawable ?: launchPoint.packageName?.let { name ->
+                    val roundIcon = launchPoint.loadRoundIcon(packages)
+                    val icon = roundIcon ?: launchPoint.iconDrawable ?: launchPoint.packageName?.let { name ->
                         try {
                             packages.getApplicationIcon(name)
                         } catch (_: PackageManager.NameNotFoundException) {
@@ -230,11 +229,17 @@ open class AppsAdapter(
                         }
                     }
                     val artwork = icon ?: drawable
+                    val fillsCircle = roundIcon != null && LegacyIconAppearance.hasRoundBackground(roundIcon)
+                    val legacy = if (fillsCircle) null else LegacyIconAppearance.from(artwork)
                     mBannerView?.let { image ->
-                        val inset = if (fillsIconTile(artwork)) 0 else image.layoutParams.width / 6
+                        val inset = ((1f - (legacy?.scale ?: 1f)) * image.layoutParams.width / 2).roundToInt()
+                        val background = legacy?.backgroundColor
+                            ?: ContextCompat.getColor(itemView.context, R.color.home_app_icon_surface)
+                        image.scaleType = if (fillsCircle) ImageView.ScaleType.CENTER_CROP
+                            else ImageView.ScaleType.FIT_CENTER
                         image.setPadding(inset, inset, inset, inset)
                         image.setImageDrawable(artwork)
-                        image.setBackgroundColor(ContextCompat.getColor(itemView.context, R.color.home_app_icon_surface))
+                        image.setBackgroundColor(background)
                     }
                     appTitle.text = launchPoint.title
                     itemView.contentDescription = launchPoint.title
@@ -257,21 +262,6 @@ open class AppsAdapter(
                     mOverlayHelper.hideOverlay()
                 }
             }
-        }
-
-        @Suppress("DEPRECATION")
-        private fun fillsIconTile(icon: Drawable?): Boolean {
-            val bitmap = (icon as? BitmapDrawable)?.bitmap ?: return icon?.opacity == PixelFormat.OPAQUE
-            if (!bitmap.hasAlpha()) return true
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bitmap.config == Bitmap.Config.HARDWARE) {
-                return false
-            }
-            val right = bitmap.width - 1
-            val bottom = bitmap.height - 1
-            return Color.alpha(bitmap.getPixel(0, 0)) == 255 &&
-                Color.alpha(bitmap.getPixel(right, 0)) == 255 &&
-                Color.alpha(bitmap.getPixel(0, bottom)) == 255 &&
-                Color.alpha(bitmap.getPixel(right, bottom)) == 255
         }
 
         fun init(title: CharSequence?, banner: Drawable?, launchColor: Int) {
