@@ -2,12 +2,15 @@ package com.amazon.tv.leanbacklauncher.notifications
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Message
 import android.os.RemoteException
 import android.util.Log
+import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
 import com.amazon.tv.leanbacklauncher.notifications.NotificationUtils.equals
 import com.amazon.tv.leanbacklauncher.recommendations.SwitchingRecommendationsClient
 import com.amazon.tv.leanbacklauncher.trace.AppTrace
@@ -31,6 +34,10 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     private var mNotificationListenerTraceToken: TraceTag? = null
     private val mNotificationsListener: NotificationsListener
     private val mRecommendationClient: SwitchingRecommendationsClient
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == NetflixRecommendations.RESUME_ONLY) onRecommendationsUpdate()
+    }
     private val newestFirst = compareByDescending<TvRecommendation?> { it?.postTime ?: Long.MIN_VALUE }
         .thenBy { it?.key }
     private var mServiceConnectTraceToken: TraceTag? = null
@@ -57,8 +64,6 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     }
 
     companion object {
-        private const val NETFLIX_PACKAGE = "com.netflix.ninja"
-        private val netflixResumeTitle = Regex("""\b(?:weiter\s*schauen|continue\s+watching)\b""", RegexOption.IGNORE_CASE)
         private var sHandlerThread: HandlerThread? = null
         private fun getSortKey(rec: TvRecommendation?): Double {
             val value = -1.0
@@ -194,6 +199,7 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     }
 
     open fun onInitUi() {
+        if (!isPartnerClient) preferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         if (Log.isLoggable("NotifServiceAdapter", Log.DEBUG)) {
             Log.d("NotifServiceAdapter", "onInitUi()")
         }
@@ -237,6 +243,7 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     }
 
     open fun onStopUi() {
+        if (!isPartnerClient) preferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         mBackgroundHandler.post {
             val boundService = mBoundService
             if (boundService != null) {
@@ -319,12 +326,18 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         masterList.add(position, rec)
     }
 
-    private fun shouldShowRecommendation(rec: TvRecommendation): Boolean =
-        isPartnerClient || rec.packageName != NETFLIX_PACKAGE ||
-            netflixResumeTitle.containsMatchIn(rec.title ?: "")
+    override fun visibleRecommendations(): List<TvRecommendation?> {
+        val recommendations = super.visibleRecommendations()
+        if (isPartnerClient || !preferences.getBoolean(NetflixRecommendations.RESUME_ONLY, true)) {
+            return recommendations
+        }
+        return recommendations.filter { rec ->
+            rec?.packageName != NetflixRecommendations.PACKAGE || NetflixRecommendations.isResumeTitle(rec.title)
+        }
+    }
 
     private fun addRecommendation(rec: TvRecommendation?) {
-        if (rec == null || !shouldShowRecommendation(rec)) return
+        if (rec == null) return
         if (mNotificationListenerTraceToken != null) {
             AppTrace.endAsyncSection(mNotificationListenerTraceToken)
             mNotificationListenerTraceToken = null
@@ -370,10 +383,6 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     }
 
     private fun updateRecommendation(rec: TvRecommendation) {
-        if (!shouldShowRecommendation(rec)) {
-            removeRecommendation(rec)
-            return
-        }
         val masterList = masterList
         var found = false
         val size = masterList.size

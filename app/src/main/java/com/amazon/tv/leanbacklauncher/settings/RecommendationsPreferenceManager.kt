@@ -10,6 +10,8 @@ import android.text.TextUtils
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
+import com.amazon.tv.leanbacklauncher.integrations.Jellyfin
+import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
 import com.amazon.tv.leanbacklauncher.recommendations.SwitchingRecommendationsClient
 import com.amazon.tv.leanbacklauncher.util.CSyncTask
 import com.amazon.tv.tvrecommendations.IRecommendationsService
@@ -106,13 +108,15 @@ class RecommendationsPreferenceManager(context: Context) {
 
         @Throws(RemoteException::class)
         override fun callServiceInBackground(iRecommendationsService: IRecommendationsService) {
-            val packages = iRecommendationsService.recommendationsPackages
+            val packages = iRecommendationsService.recommendationsPackages.toMutableSet().apply {
+                add(Jellyfin.PACKAGE)
+                add(NetflixRecommendations.PACKAGE)
+                remove(mContext.packageName)
+            }
             val blacklistedPackages = mutableListOf(*iRecommendationsService.blacklistedPackages)
             mPackages = ArrayList(packages.size)
             val pm = this.mContext.packageManager
             for (packageName in packages) {
-                // The local Jellyfin and MediaSession cards have their own settings.
-                if (packageName == mContext.packageName) continue
                 val info = PackageInfo()
                 info.packageName = packageName
                 try {

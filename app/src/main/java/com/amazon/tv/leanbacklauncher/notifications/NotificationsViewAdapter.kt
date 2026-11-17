@@ -49,7 +49,7 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
         private var mIsIdle = false
         private val mStateTickRunnable = Runnable { updateTick() }
         private fun scheduleUpdateTickIfNeeded() {
-            val masterList = mAdapter.masterList
+            val masterList = mAdapter.visibleRecommendations()
             val syncedList: List<TvRecommendation?> = mAdapter.syncedList
             mHandler.removeCallbacks(mStateTickRunnable)
             if (masterList.size - syncedList.size > 0) {
@@ -65,7 +65,7 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
         }
 
         private fun postDeletesAndSubstitutes() {
-            val masterList = mAdapter.masterList
+            val masterList = mAdapter.visibleRecommendations()
             val syncedList = mAdapter.syncedList
             val result = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
                 override fun getOldListSize(): Int {
@@ -126,7 +126,7 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
         }
 
         private fun postOneInsert() {
-            val masterList = mAdapter.masterList
+            val masterList = mAdapter.visibleRecommendations()
             val syncedList: MutableList<TvRecommendation?> = mAdapter.syncedList
             var i = 0
             while (i < masterList.size && i <= syncedList.size) {
@@ -283,7 +283,7 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
             mSyncedList
         )
         mSyncedList.clear()
-        mSyncedList.addAll(mMasterList)
+        mSyncedList.addAll(visibleRecommendations())
         notifyChangesSinceSnapshot(snapshot)
         updateRowVisibility()
     }
@@ -319,6 +319,8 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
         get() = mSyncedList
     val masterList: MutableList<TvRecommendation?>
         get() = mMasterList
+
+    protected open fun visibleRecommendations(): List<TvRecommendation?> = mMasterList
 
     protected fun onRecommendationsUpdate() {
         masterListHasChanged()

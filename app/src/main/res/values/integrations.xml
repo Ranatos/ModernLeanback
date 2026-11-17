@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="jellyfin_resume_cards">Jellyfin · Continue watching</string>
-    <string name="jellyfin_settings_summary">Connect your Jellyfin account for saved movies and episodes</string>
     <string name="jellyfin_server">Jellyfin server URL, e.g. https://jellyfin.example.com</string>
     <string name="jellyfin_connect">Connect with Quick Connect</string>
     <string name="jellyfin_disconnect">Disconnect</string>
-    <string name="jellyfin_show_cards">Show Jellyfin cards</string>
     <string name="jellyfin_disconnected">No Jellyfin account connected</string>
     <string name="jellyfin_connected">Connected as %1$s</string>
     <string name="jellyfin_invalid_server">Enter the full HTTP or HTTPS address of your Jellyfin server.</string>
@@ -15,6 +13,9 @@
     <string name="jellyfin_connect_disabled">Quick Connect is unavailable. Check the Jellyfin server settings.</string>
     <string name="jellyfin_connection_failed">Could not connect to Jellyfin. Check the address and try again.</string>
     <string name="rec_now_playing">Now playing</string>
+    <string name="rec_configure_app">Configure %1$s</string>
+    <string name="rec_netflix_resume_only">Continue watching only</string>
+    <string name="rec_netflix_all">All suggestions</string>
     <string name="rec_paused">Paused</string>
     <string name="rec_now_playing_summary">Show one active Android media session in the recommendations row</string>
     <string name="weather_choose_place">Postal code and country</string>

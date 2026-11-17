@@ -1,5 +1,6 @@
 package com.amazon.tv.leanbacklauncher.settings
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.core.content.res.ResourcesCompat
@@ -51,7 +52,8 @@ class LegacyHomeScreenPreferenceFragment : GuidedStepSupportFragment(), LoadBlac
                 return
             }
             3 -> {
-                fragmentManager?.let { add(it, LegacyRecommendationsPreferenceFragment()) }
+                startActivity(Intent(requireContext(), SettingsActivity::class.java)
+                    .putExtra(SettingsActivity.EXTRA_RECOMMENDATIONS, true))
                 return
             }
             4 -> {

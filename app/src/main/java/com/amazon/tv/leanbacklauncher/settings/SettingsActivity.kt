@@ -8,6 +8,10 @@ import com.amazon.tv.leanbacklauncher.R
 
 class SettingsActivity : FragmentActivity(),
     PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
+    companion object {
+        internal const val EXTRA_RECOMMENDATIONS = "open_recommendations_settings"
+    }
+
     public override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.settings)
