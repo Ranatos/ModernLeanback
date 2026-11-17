@@ -21,3 +21,5 @@ app/.project
 app/google-services.json
 app/release
 app/debug
+
+/.kotlin/
