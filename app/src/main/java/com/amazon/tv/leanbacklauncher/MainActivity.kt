@@ -1326,7 +1326,8 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         val networkIntent = getInstance(applicationContext)?.getSettingsLaunchPoints(false)
             ?.firstOrNull { it.settingsType == SettingsType.WIFI.code }?.launchIntent
         status.findViewById<View>(R.id.home_network_button).apply {
-            if (networkIntent != null) {
+            if (networkIntent != null && HomeAppearance.showWifi(this@MainActivity)) {
+                visibility = View.VISIBLE
                 setOnClickListener { startActivity(networkIntent) }
             } else {
                 visibility = View.GONE

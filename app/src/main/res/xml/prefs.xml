@@ -28,6 +28,12 @@
             android:title="@string/weather_home_title"
             app:fragment="com.amazon.tv.leanbacklauncher.settings.WeatherPreferenceFragment" />
 
+        <SwitchPreference
+            android:key="home_show_wifi"
+            android:defaultValue="false"
+            android:title="@string/home_show_wifi_title"
+            android:summary="@string/home_show_wifi_description" />
+
         <Preference
             android:key="version"
             android:summary="version"

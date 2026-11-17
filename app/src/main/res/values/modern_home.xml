@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_show_wifi_title">Show Wi-Fi icon</string>
+    <string name="home_show_wifi_description">Show the network settings shortcut in the top bar</string>
     <string name="home_edit_launcher">Launcher settings</string>
     <string name="modern_home_label">Home</string>
     <string name="modern_home_recommendations">For you</string>

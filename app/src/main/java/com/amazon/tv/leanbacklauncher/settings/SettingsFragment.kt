@@ -122,6 +122,14 @@ class LauncherSettingsFragment : LeanbackPreferenceFragmentCompat() {
         // Load the prefs from an XML resource
         setPreferencesFromResource(R.xml.prefs, rootKey)
 
+        findPreference<Preference>(HomeAppearance.SHOW_WIFI)?.apply {
+            isVisible = Util.isAmazonDev(requireContext())
+            setOnPreferenceChangeListener { _, _ ->
+                SettingsFragment.needRestartHome = true
+                true
+            }
+        }
+
         findPreference<Preference>("version")?.apply {
             this.summary = "${getString(R.string.app_name)} v" + BuildConfig.VERSION_NAME
         }
