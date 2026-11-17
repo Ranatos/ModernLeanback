@@ -27,6 +27,8 @@
         <item>original</item>
     </string-array>
     <dimen name="home_navigation_height">82dp</dimen>
+    <dimen name="home_app_grid_spacing">18dp</dimen>
+    <string name="home_no_user_apps">No user apps installed</string>
     <dimen name="home_app_tile_width">86dp</dimen>
     <dimen name="home_app_tile_height">94dp</dimen>
     <dimen name="home_app_icon_size">66dp</dimen>
@@ -57,7 +59,7 @@
         <item name="android:background">@drawable/home_navigation_item</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
-        <item name="android:padding">7dp</item>
+        <item name="android:padding">8.5dp</item>
         <item name="android:scaleType">fitCenter</item>
         <item name="android:tint">@color/home_navigation_text</item>
     </style>

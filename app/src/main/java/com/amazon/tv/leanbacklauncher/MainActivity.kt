@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     var wallpaperView: LauncherWallpaper? = null
         private set
     private var mListView: VerticalGridView? = null
+    private var homeNavigation: HomeNavigation? = null
     private var mHomeScreenView: HomeScreenView? = null
     private var mNotificationsView: NotificationRowView? = null
     private var mAppWidgetHostView: AppWidgetHostView? = null
@@ -504,6 +505,16 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             })
         }
 
+        if (Util.isAmazonDev(this)) {
+            mListView?.let { grid ->
+                (grid.layoutParams as ViewGroup.MarginLayoutParams).topMargin =
+                    resources.getDimensionPixelSize(R.dimen.home_navigation_height)
+                grid.focusScrollStrategy = BaseGridView.FOCUS_SCROLL_ITEM
+                homeNavigation = HomeNavigation(this, grid)
+                addWidget(false)
+            }
+        }
+
         mShyMode = true
         setShyMode(shy = !mShyMode, changeWallpaper = true)
 
@@ -569,6 +580,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     override fun onBackPressed() {
+        if (homeNavigation?.showHome(restoreFocus = true) == true) return
         super.onBackPressed()
         when {
             isInEditMode -> {
@@ -770,6 +782,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     public override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        homeNavigation?.showHome(restoreFocus = false)
         var exitingEditMode = false
         if (isInEditMode) {
             if (Util.isInTouchExploration(applicationContext)) {
@@ -838,6 +851,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     private fun resetLauncherState(smooth: Boolean) {
+        if (homeNavigation?.showingApps == true) return
         if (BuildConfig.DEBUG) Log.d(TAG, "resetLauncherState(smooth:$smooth)")
         mScrollManager?.onScrolled(0, 0)
         mUserInteracted = false
@@ -954,6 +968,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         super.onResume()
 
         initializeWeather()
+        homeNavigation?.refreshApps()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             jellyfinCardsJob = lifecycleScope.launch(Dispatchers.IO) {
                 while (isActive) {
@@ -1119,6 +1134,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
 
     private fun onNotificationRowStateUpdate(state: Int) {
+        if (homeNavigation?.showingApps == true) return
         //if (BuildConfig.DEBUG) Log.d(TAG, "onNotificationRowStateUpdate(state: " + state + "), active row position: " + mList!!.selectedPosition)
         if (state == 1 || state == 2) {
             if (!mUserInteracted) {

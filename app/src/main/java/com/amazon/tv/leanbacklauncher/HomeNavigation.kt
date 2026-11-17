@@ -1,0 +1,124 @@
+package com.amazon.tv.leanbacklauncher
+
+import android.view.KeyEvent
+import android.view.View
+import android.widget.TextView
+import androidx.leanback.widget.BaseGridView
+import androidx.leanback.widget.VerticalGridView
+import androidx.leanback.widget.ViewHolderTask
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.RecyclerView
+import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
+import com.amazon.tv.leanbacklauncher.apps.UserAppsAdapter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class HomeNavigation(
+    private val activity: MainActivity,
+    private val home: VerticalGridView,
+) {
+    private val header: View = activity.findViewById(R.id.home_navigation_bar)
+    private val homeButton: View = header.findViewById(R.id.home_start_button)
+    private val appsButton: View = header.findViewById(R.id.home_apps_button)
+    private val appsGrid: VerticalGridView = activity.findViewById(R.id.home_all_apps)
+    private val emptyMessage: TextView = activity.findViewById(R.id.home_apps_empty)
+    private val appsAdapter = UserAppsAdapter(activity)
+    private var loadJob: Job? = null
+    private var homeFocus: View? = null
+    var showingApps = false
+        private set
+
+    init {
+        header.visibility = View.VISIBLE
+        header.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+            if (!showingApps && home.hasFocus()) homeFocus = focused
+        }
+        homeButton.isActivated = true
+        homeButton.setOnClickListener {
+            showHome(restoreFocus = false)
+            activity.homeAdapter?.focusFirstRecommendation(home)
+        }
+        appsButton.setOnClickListener { showApps() }
+        for (button in listOf(homeButton, appsButton)) {
+            button.setOnKeyListener { _, keyCode, event ->
+                if (keyCode != KeyEvent.KEYCODE_DPAD_DOWN) false
+                else {
+                    if (event.action == KeyEvent.ACTION_DOWN) focusContent()
+                    true
+                }
+            }
+        }
+        appsGrid.adapter = appsAdapter
+        appsGrid.focusScrollStrategy = BaseGridView.FOCUS_SCROLL_ITEM
+        appsGrid.setVerticalSpacing(activity.resources.getDimensionPixelSize(R.dimen.home_app_grid_spacing))
+        appsGrid.setHorizontalSpacing(activity.resources.getDimensionPixelSize(R.dimen.home_app_grid_spacing))
+        appsGrid.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) updateColumns()
+        }
+        appsGrid.nextFocusUpId = R.id.home_apps_button
+    }
+
+    fun refreshApps() {
+        if (!showingApps) return
+        loadJob?.cancel()
+        loadJob = activity.lifecycleScope.launch {
+            val apps = withContext(Dispatchers.IO) { appsAdapter.loadApps() }
+            if (!showingApps) return@launch
+            appsAdapter.submit(apps)
+            emptyMessage.visibility = if (apps.isEmpty()) View.VISIBLE else View.GONE
+        }
+    }
+
+    fun showHome(restoreFocus: Boolean): Boolean {
+        if (!showingApps) return false
+        showingApps = false
+        loadJob?.cancel()
+        appsGrid.visibility = View.GONE
+        emptyMessage.visibility = View.GONE
+        home.visibility = View.VISIBLE
+        homeButton.isActivated = true
+        appsButton.isActivated = false
+        if (restoreFocus && homeFocus?.requestFocus() != true) homeButton.requestFocus()
+        return true
+    }
+
+    private fun showApps() {
+        if (!showingApps) {
+            home.findFocus()?.let { homeFocus = it }
+            showingApps = true
+            home.visibility = View.INVISIBLE
+            appsGrid.visibility = View.VISIBLE
+            homeButton.isActivated = false
+            appsButton.isActivated = true
+            updateColumns()
+            refreshApps()
+        }
+        appsButton.requestFocus()
+    }
+
+    private fun updateColumns() {
+        val resources = activity.resources
+        val size = RowPreferences.getBannersSize(activity)
+        val width = resources.getDimensionPixelSize(
+            if (appsAdapter.circular) R.dimen.home_app_tile_width else R.dimen.banner_width
+        ) * size / 100
+        val spacing = resources.getDimensionPixelSize(R.dimen.home_app_grid_spacing)
+        val available = appsGrid.width - appsGrid.paddingLeft - appsGrid.paddingRight
+        appsGrid.setNumColumns(((available + spacing) / (width + spacing)).coerceAtLeast(1))
+    }
+
+    private fun focusContent() {
+        if (showingApps) {
+            if (appsAdapter.itemCount == 0) return
+            appsGrid.setSelectedPosition(appsGrid.selectedPosition.coerceIn(0, appsAdapter.itemCount - 1), object : ViewHolderTask {
+                override fun run(viewHolder: RecyclerView.ViewHolder) {
+                    viewHolder.itemView.requestFocus()
+                }
+            })
+        } else if (homeFocus?.requestFocus() != true) {
+            activity.homeAdapter?.focusFirstRecommendation(home)
+        }
+    }
+}

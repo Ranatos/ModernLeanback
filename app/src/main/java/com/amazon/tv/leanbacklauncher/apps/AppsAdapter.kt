@@ -217,7 +217,7 @@ open class AppsAdapter(
         override fun init(launchPoint: LaunchPoint?) {
             super.init(launchPoint)
             if (launchPoint != null && mBannerView != null) {
-                val drawable = launchPoint.bannerDrawable
+                val drawable = launchPoint.bannerDrawable ?: launchPoint.iconDrawable
                 if (appTitle != null) {
                     val packages = itemView.context.packageManager
                     val roundIcon = launchPoint.loadRoundIcon(packages)

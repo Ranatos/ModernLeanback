@@ -158,15 +158,17 @@ class HomeScreenAdapter(
         var position = 0
         val enabledCategories = getEnabledCategories(mMainActivity)
 
-        buildRow(
-            RowType.SEARCH,
-            position++,
-            null,
-            null,
-            null,
-            R.dimen.home_scroll_size_search,
-            false
-        )
+        if (!modernHome) {
+            buildRow(
+                RowType.SEARCH,
+                position++,
+                null,
+                null,
+                null,
+                R.dimen.home_scroll_size_search,
+                false
+            )
+        }
         if (areRecommendationsEnabled(mMainActivity)) {
             buildRow(
                 RowType.NOTIFICATIONS,
@@ -346,35 +348,19 @@ class HomeScreenAdapter(
         mRow.let { row ->
             when (row.type) {
                 RowType.SEARCH -> {
-                    if (modernHome) {
-                        val grid = parent as BaseGridView
-                        view = mInflater.inflate(R.layout.home_navigation, parent, false)
-                        mHeaders.put(row.type.code, view)
-                        view.findViewById<View>(R.id.home_start_button).apply {
-                            isActivated = true
-                            setOnClickListener {
-                                val recommendations = getRowIndex(RowType.NOTIFICATIONS.code)
-                                focusHomeRow(grid, if (recommendations >= 0) recommendations else firstAppRow())
-                            }
-                        }
-                        view.findViewById<View>(R.id.home_apps_button).setOnClickListener {
-                            focusHomeRow(grid, firstAppRow())
-                        }
-                    } else {
-                        view = mInflater.inflate(R.layout.home_search_orb, parent, false)
-                        mHeaders.put(row.type.code, view)
-                        mSearch = view as SearchOrbView
-                        mSearch?.let {
-                            mAppsManager?.setSearchPackageChangeListener(it, it.searchPackageName)
-                            if (it.isKatnissPackagePresent) {
-                                it.showSearch()
-                                it.updateAssistantIcon(mAssistantIcon)
-                                it.updateSearchSuggestions(mAssistantSuggestions)
-                            } else if (it.isAssistPackagePresent) {
-                                it.showSearch()
-                            } else {
-                                it.hideSearch()
-                            }
+                    view = mInflater.inflate(R.layout.home_search_orb, parent, false)
+                    mHeaders.put(row.type.code, view)
+                    mSearch = view as SearchOrbView
+                    mSearch?.let {
+                        mAppsManager?.setSearchPackageChangeListener(it, it.searchPackageName)
+                        if (it.isKatnissPackagePresent) {
+                            it.showSearch()
+                            it.updateAssistantIcon(mAssistantIcon)
+                            it.updateSearchSuggestions(mAssistantSuggestions)
+                        } else if (it.isAssistPackagePresent) {
+                            it.showSearch()
+                        } else {
+                            it.hideSearch()
                         }
                     }
                 }
@@ -426,6 +412,13 @@ class HomeScreenAdapter(
 
     override fun onBindViewHolder(holder: HomeViewHolder, position: Int) {
         holder.itemView.isActivated = position == mActiveItemIndex
+    }
+
+    fun focusFirstRecommendation(grid: BaseGridView) {
+        val recommendations = getRowIndex(RowType.NOTIFICATIONS.code)
+        val index = if (recommendations >= 0 && (recommendationsAdapter?.itemCount ?: 0) > 0)
+            recommendations else firstAppRow()
+        focusHomeRow(grid, index)
     }
 
     private fun firstAppRow(): Int = mVisRowsList.indexOfFirst {
