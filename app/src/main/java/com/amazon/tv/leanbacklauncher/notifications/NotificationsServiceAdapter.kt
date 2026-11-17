@@ -10,6 +10,7 @@ import android.os.RemoteException
 import android.util.Log
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
 import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
 import com.amazon.tv.leanbacklauncher.notifications.NotificationUtils.equals
 import com.amazon.tv.leanbacklauncher.recommendations.SwitchingRecommendationsClient
@@ -36,9 +37,10 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     private val mRecommendationClient: SwitchingRecommendationsClient
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == NetflixRecommendations.RESUME_ONLY) onRecommendationsUpdate()
+        if (key == NetflixRecommendations.RESUME_ONLY) onRecommendationsUpdate(immediate = true)
     }
-    private val newestFirst = compareByDescending<TvRecommendation?> { it?.postTime ?: Long.MIN_VALUE }
+    private val newestFirst = compareByDescending<TvRecommendation?> { it?.let(::isNowPlaying) == true }
+        .thenByDescending { it?.postTime ?: Long.MIN_VALUE }
         .thenBy { it?.key }
     private var mServiceConnectTraceToken: TraceTag? = null
 
@@ -336,6 +338,9 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         }
     }
 
+    private fun isNowPlaying(rec: TvRecommendation): Boolean =
+        rec.sourcePackageName != null && rec.group == LauncherRecommendations.NOW_GROUP
+
     private fun addRecommendation(rec: TvRecommendation?) {
         if (rec == null) return
         if (mNotificationListenerTraceToken != null) {
@@ -349,7 +354,7 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
             } else {
                 insertRecommendationsRow(rec)
             }
-            onRecommendationsUpdate()
+            onRecommendationsUpdate(immediate = isNowPlaying(rec))
             onNewRecommendation(rec)
         } finally {
             AppTrace.endSection()
@@ -371,7 +376,7 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         }
         if (found) {
             masterList.removeAt(index)
-            onRecommendationsUpdate()
+            onRecommendationsUpdate(immediate = isNowPlaying(rec))
             onRecommendationRemoved(rec)
         }
     }
@@ -401,7 +406,7 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
             } else {
                 insertRecommendationsRow(rec)
             }
-            onRecommendationsUpdate()
+            onRecommendationsUpdate(immediate = isNowPlaying(rec))
             return
         }
         addRecommendation(rec)

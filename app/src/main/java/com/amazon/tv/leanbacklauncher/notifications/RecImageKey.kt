@@ -9,7 +9,7 @@ class RecImageKey(rec: TvRecommendation) : Key {
     private val mSignature: String
 
     init {
-        mSignature = rec.key + rec.title + rec.text
+        mSignature = "${rec.key}|${rec.title}|${rec.text}|${rec.contentImage?.width}x${rec.contentImage?.height}"
     }
 
     override fun hashCode(): Int {

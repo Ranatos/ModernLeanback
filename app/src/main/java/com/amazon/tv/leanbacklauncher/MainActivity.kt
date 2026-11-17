@@ -74,6 +74,7 @@ import com.amazon.tv.leanbacklauncher.apps.OnEditModeChangedListener
 import com.amazon.tv.leanbacklauncher.clock.ClockView
 import com.amazon.tv.leanbacklauncher.logging.LeanbackLauncherEventLogger
 import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
+import com.amazon.tv.leanbacklauncher.integrations.HttpStatus
 import com.amazon.tv.leanbacklauncher.integrations.OpenMeteo
 import com.amazon.tv.leanbacklauncher.notifications.HomeScreenView
 import com.amazon.tv.leanbacklauncher.notifications.NotificationCardView
@@ -150,7 +151,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     private var weatherRequest: Job? = null
     private var savedWeather: OpenMeteo.Weather? = null
     private var weatherUpdatedAt = 0L
-    private var playbackCardsJob: Job? = null
     private var jellyfinCardsJob: Job? = null
     private val launcherRecommendations by lazy { LauncherRecommendations(this) }
 
@@ -670,10 +670,23 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         if (weatherRequest?.isActive == true) return
         weatherRequest = lifecycleScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { OpenMeteo.forecast(place, imperial) }.getOrNull()
+                try {
+                    OpenMeteo.forecast(place, imperial)
+                } catch (error: HttpStatus) {
+                    Log.w(TAG, "Open-Meteo returned HTTP ${error.status}")
+                    null
+                } catch (error: Exception) {
+                    Log.w(TAG, "Open-Meteo request failed (${error.javaClass.simpleName}: ${error.cause?.javaClass?.simpleName})")
+                    null
+                }
             } ?: return@launch
+            if (!RowPreferences.isWeatherEnabled(this@MainActivity) ||
+                OpenMeteo.place(this@MainActivity) != place ||
+                RowPreferences.isImperialUnits(this@MainActivity) != imperial
+            ) return@launch
             savedWeather = result
             weatherUpdatedAt = SystemClock.elapsedRealtime()
+            if (BuildConfig.DEBUG) Log.d(TAG, "Open-Meteo forecast loaded")
             updateWeatherDetails(result)
         }
     }
@@ -703,7 +716,11 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         // Set Weather details
         detailsVG?.let { details ->
             findViewById<TextView>(R.id.hilotemp)?.text = getHiLoTempText(weather)
-            findViewById<TextView>(R.id.pressure)?.text = getPressureText(weather)
+            findViewById<TextView>(R.id.pressure)?.apply {
+                val pressure = weather.pressure
+                visibility = if (pressure == null) View.GONE else View.VISIBLE
+                text = pressure?.let(::getPressureText)
+            }
             findViewById<TextView>(R.id.humidity)?.text =
                 getString(R.string.weather_humidity, weather.humidity.toInt())
             findViewById<TextView>(R.id.wind)?.text = getWindText(weather)
@@ -714,12 +731,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
             details.visibility = View.GONE
         }
-        // Show
-        if (RowPreferences.showLocation(this)) {
-            showLocation(weatherVG, detailsVG, curLocTV)
-        } else {
-            showWeather(weatherVG, detailsVG)
-        }
+        showWeather(weatherVG, detailsVG, curLocTV)
     }
 
     private fun TextView.setupMarquee() {
@@ -742,17 +754,17 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         )
     }
 
-    private fun getPressureText(weather: OpenMeteo.Weather): String {
+    private fun getPressureText(pressure: Double): String {
         return if (Locale.getDefault().language == "ru") {
             getString(
                 R.string.weather_pressure,
-                format(Locale.getDefault(), "%.0f", weather.pressure / 1.333),
+                format(Locale.getDefault(), "%.0f", pressure / 1.333),
                 getString(R.string.weather_pressure_mm)
             )
         } else {
             getString(
                 R.string.weather_pressure,
-                weather.pressure.toInt().toString(),
+                pressure.toInt().toString(),
                 getString(R.string.weather_pressure_hp)
             )
         }
@@ -782,89 +794,29 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         return directions[(angle % 360 / 45).roundToInt()]
     }
 
-    private fun showLocation(
-        weatherView: ViewGroup?,
-        detailsView: ViewGroup?,
-        curLocView: TextView?
-    ) {
-        weatherView?.visibility = View.GONE
-        curLocView?.run {
-            cancelWeatherAnimations()
-            alpha = 0f
-            visibility = View.VISIBLE
-            animate()
-                .alpha(1f)
-                .setDuration(fadeInDur * 2)
-                .withEndAction {
-                    animate()
-                        .alpha(0f)
-                        .setDuration(fadeOutDur)
-                        .withEndAction {
-                            visibility = View.GONE
-                            showWeather(weatherView, detailsView)
-                        }
-                        .start()
-                }
-                .start()
-        }
-    }
-
-    private fun showWeather(weatherView: ViewGroup?, detailsView: ViewGroup?) {
+    private fun showWeather(weatherView: ViewGroup?, detailsView: ViewGroup?, locationView: TextView?) {
+        val current = weatherView ?: return
         cancelWeatherAnimations()
+        current.alpha = 1f
+        current.visibility = View.VISIBLE
+        detailsView?.visibility = View.GONE
+        locationView?.visibility = View.GONE
 
-        // Initial state
-        weatherView?.apply {
-            alpha = 0f
-            visibility = View.VISIBLE
-        }
-        detailsView?.apply {
-            alpha = 0f
-            visibility = View.VISIBLE
-        }
-
+        val panels = listOfNotNull(current, detailsView, locationView.takeIf { RowPreferences.showLocation(this) })
+        if (panels.size == 1) return
         weatherAnimationJob = lifecycleScope.launch {
+            var index = 0
             while (isActive) {
-                // 1. Fade in weather
-                weatherView?.run {
-                    animate()
-                        .alpha(1f)
-                        .setDuration(fadeInDur)
-                        .withEndAction { /* no-op */ }
-                        .start()
-                }
-                delay(fadeInDur)
-                // 2. Show weather for 10 seconds
                 delay(showCycleDur)
-                // 3. Cross-fade to details
-                weatherView?.run {
-                    animate()
-                        .alpha(0f)
-                        .setDuration(fadeOutDur)
-                        .start()
-                }
-                detailsView?.run {
-                    animate()
-                        .alpha(1f)
-                        .setDuration(fadeInDur)
-                        .start()
-                }
-                delay(maxOf(fadeOutDur, fadeInDur))
-                // 4. Show details for 10 seconds
-                delay(showCycleDur)
-                // 5. Cross-fade back to weather
-                detailsView?.run {
-                    animate()
-                        .alpha(0f)
-                        .setDuration(fadeOutDur)
-                        .start()
-                }
-                weatherView?.run {
-                    animate()
-                        .alpha(1f)
-                        .setDuration(fadeInDur)
-                        .start()
-                }
-                delay(maxOf(fadeOutDur, fadeInDur))
+                val previous = panels[index]
+                index = (index + 1) % panels.size
+                val next = panels[index]
+                next.alpha = 0f
+                next.visibility = View.VISIBLE
+                next.animate().alpha(1f).setDuration(fadeInDur).start()
+                previous.animate().alpha(0f).setDuration(fadeOutDur).start()
+                delay(maxOf(fadeInDur, fadeOutDur))
+                previous.visibility = View.GONE
             }
         }
     }
@@ -1150,12 +1102,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                     delay(60_000)
                 }
             }
-            playbackCardsJob = lifecycleScope.launch {
-                while (isActive) {
-                    launcherRecommendations.refreshNowPlaying()
-                    delay(4_000)
-                }
-            }
         }
 
         val shyChanged = setShyMode(!isBackgroundVisibleBehind, true)
@@ -1228,9 +1174,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     override fun onPause() {
         super.onPause()
-        playbackCardsJob?.cancel()
         jellyfinCardsJob?.cancel()
-        launcherRecommendations.clearNowPlaying()
         mResetAfterIdleEnabled = false
         mLaunchAnimation.cancel()
         cancelWeatherAnimations()

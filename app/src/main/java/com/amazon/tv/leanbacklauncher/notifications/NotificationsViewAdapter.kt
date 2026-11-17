@@ -322,8 +322,8 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
 
     protected open fun visibleRecommendations(): List<TvRecommendation?> = mMasterList
 
-    protected fun onRecommendationsUpdate() {
-        masterListHasChanged()
+    protected fun onRecommendationsUpdate(immediate: Boolean = false) {
+        if (immediate && isUiVisible) postAllRowUpdates() else masterListHasChanged()
     }
 
     private fun indexOfMasterRecommendation(rec: TvRecommendation?): Int {

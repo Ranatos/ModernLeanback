@@ -16,13 +16,15 @@ import java.util.UUID
 internal object Jellyfin {
     const val PACKAGE = "org.jellyfin.androidtv"
     const val LIMIT = 5
+    const val ARTWORK_WIDTH = 640
+    const val ARTWORK_HEIGHT = 360
     private val playedDatePattern = Regex("""(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})""")
 
     data class Session(val server: String, val token: String, val user: String, val enabled: Boolean = true)
     data class Pairing(val code: String, val secret: String)
     data class Title(
         val id: String, val name: String, val episode: String?, val percent: Int,
-        val image: String, val lastPlayedAt: Long,
+        val images: List<String>, val lastPlayedAt: Long,
     )
 
     fun serverAddress(input: String): String? {
@@ -105,8 +107,14 @@ internal object Jellyfin {
             val percent = if (duration > 0) (position.toDouble() * 100 / duration).toInt().coerceIn(1, 100) else 0
             val name = item.getString("Name")
             val series = item.optString("SeriesName").takeUnless { it.isBlank() || it == "null" }
-            val image = "${session.server}/Items/$id/Images/Primary?maxWidth=320&maxHeight=180"
-            Title(id, series ?: name, if (series != null) name else null, percent, image,
+            val tags = item.optJSONObject("ImageTags")
+            val imageTypes = buildList {
+                if (!tags?.optString("Thumb").isNullOrBlank()) add("Thumb")
+                if (series == null && (item.optJSONArray("BackdropImageTags")?.length() ?: 0) > 0) add("Backdrop")
+                add("Primary")
+            }
+            val images = imageTypes.map { "${session.server}/Items/$id/Images/$it?maxWidth=$ARTWORK_WIDTH" }
+            Title(id, series ?: name, if (series != null) name else null, percent, images,
                 parsePlayedDate(userData.optString("LastPlayedDate")))
         }.sortedByDescending { it.lastPlayedAt }
     }

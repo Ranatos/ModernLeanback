@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import com.amazon.tv.leanbacklauncher.PackageResourceCache
-import com.amazon.tv.leanbacklauncher.integrations.Jellyfin
 import com.amazon.tv.tvrecommendations.TvRecommendation
 import com.bumptech.glide.request.target.SizeReadyCallback
 
@@ -40,7 +39,7 @@ class RecCardView internal constructor(context: Context?, private val mResourceC
         }
         mInfoAreaColor = color
         bindProgressBar(mRecommendation!!.progressMax, mRecommendation!!.progress)
-        val compactLabel = if (rec.sourcePackageName == Jellyfin.PACKAGE) rec.title else rec.sourceName
+        val compactLabel = if (rec.sourcePackageName != null) rec.title else rec.sourceName
         bindSourceName(compactLabel, rec.sourcePackageName ?: rec.packageName)
         bindBadge()
         bindContentDescription(mRecommendation!!.title, mRecommendation!!.sourceName, mRecommendation!!.text)
