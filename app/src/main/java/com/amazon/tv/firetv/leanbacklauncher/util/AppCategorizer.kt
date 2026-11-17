@@ -113,6 +113,7 @@ object AppCategorizer {
         "ottclub",
         "ottnavigator",
         "ottplay",
+        "org.jellyfin.androidtv",
         "pl.cda.tv",
         "pl.polsatgo",
         "pl.redefine.ipla",
