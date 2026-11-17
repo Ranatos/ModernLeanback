@@ -1,6 +1,10 @@
 package com.amazon.tv.leanbacklauncher.settings
 
 import android.content.Context
+import android.content.Intent
+import android.content.res.Resources
+import android.graphics.drawable.Drawable
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -23,6 +27,7 @@ internal class ConfigurableRecommendationPreference(
         row.setPaddingRelative(row.paddingStart, row.paddingTop, row.paddingStart, row.paddingBottom)
         row.descendantFocusability = ViewGroup.FOCUS_BEFORE_DESCENDANTS
         val button = holder.findViewById(R.id.recommendation_settings_button) as ImageButton
+        button.setImageDrawable(systemSettingsIcon())
         button.contentDescription = context.getString(R.string.rec_configure_app, title)
         button.setOnClickListener { configure() }
         val rtl = row.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -34,5 +39,16 @@ internal class ConfigurableRecommendationPreference(
         button.setOnKeyListener { _, key, event ->
             key == towardRow && event.action == KeyEvent.ACTION_DOWN && row.requestFocus()
         }
+    }
+
+    private fun systemSettingsIcon(): Drawable? {
+        val resources = Resources.getSystem()
+        // The Android TV gear on Fire OS 6 is a private framework resource, so IDs vary by build.
+        for (name in listOf("ic_settings_24dp", "ic_settings")) {
+            val id = resources.getIdentifier(name, "drawable", "android")
+            if (id != 0) return resources.getDrawable(id, null)
+        }
+        val packages = context.packageManager
+        return packages.resolveActivity(Intent(Settings.ACTION_SETTINGS), 0)?.loadIcon(packages)
     }
 }
