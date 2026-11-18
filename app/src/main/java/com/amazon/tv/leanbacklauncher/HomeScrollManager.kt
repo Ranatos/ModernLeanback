@@ -5,11 +5,13 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.leanbacklauncher.animation.ParticipatesInScrollAnimation
+import com.amazon.tv.leanbacklauncher.util.Util
 import java.util.*
 import kotlin.math.abs
 
 class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerView) {
     private var mAnimationsEnabled = true
+    private val keepFocusAnimations = Util.isAmazonDev(context)
     private var mFractionFromTop = 0f
     private val mScrollAnimationThreshold: Int
     private val mScrollListeners: ArrayList<HomeScrollFractionListener?> = arrayListOf()
@@ -51,7 +53,7 @@ class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerVie
                 0.0f
             }
             val shouldAnimate = abs(dy) <= mScrollAnimationThreshold
-            if (shouldAnimate != mAnimationsEnabled) {
+            if (!keepFocusAnimations && shouldAnimate != mAnimationsEnabled) {
                 mAnimationsEnabled = shouldAnimate
                 adjustAnimationsEnabledState(mRecyclerView)
             }
@@ -66,6 +68,7 @@ class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerVie
     }
 
     fun onScrollStateChanged(newState: Int) {
+        if (keepFocusAnimations) return
         mAnimationsEnabled = newState == 0
         adjustAnimationsEnabledState(mRecyclerView)
     }

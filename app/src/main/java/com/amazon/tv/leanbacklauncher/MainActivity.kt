@@ -514,6 +514,12 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 }
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (Util.isAmazonDev(this@MainActivity)) {
+                        // The scroller owns row positions while moving; do not leave a second
+                        // item-move animation trailing behind it when it reaches the top.
+                        (recyclerView as? BaseGridView)?.setAnimateChildLayout(
+                            newState == RecyclerView.SCROLL_STATE_IDLE)
+                    }
                     mScrollManager?.onScrollStateChanged(newState)
                 }
             })
