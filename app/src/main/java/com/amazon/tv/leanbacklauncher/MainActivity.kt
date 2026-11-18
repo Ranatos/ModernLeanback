@@ -525,6 +525,13 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 (grid.layoutParams as ViewGroup.MarginLayoutParams).topMargin =
                     resources.getDimensionPixelSize(R.dimen.home_navigation_height)
                 grid.focusScrollStrategy = BaseGridView.FOCUS_SCROLL_ITEM
+                grid.setPaddingRelative(grid.paddingStart,
+                    resources.getDimensionPixelSize(R.dimen.home_first_row_top),
+                    grid.paddingEnd, grid.paddingBottom)
+                grid.setAnimateChildLayout(true)
+                grid.itemAnimator?.moveDuration = resources.getInteger(R.integer.item_scale_anim_duration).toLong()
+                (grid.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)
+                    ?.supportsChangeAnimations = false
                 homeNavigation = HomeNavigation(this, grid)
                 addWidget(false)
             }

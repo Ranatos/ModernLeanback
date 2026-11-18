@@ -319,7 +319,7 @@
     <dimen name="notif_card_info_content_margin_end">14.0dip</dimen>
     <dimen name="notif_card_info_fields_spacing">0.0dip</dimen>
     <dimen name="notif_card_info_height">32.0dip</dimen>
-    <dimen name="notif_card_info_margin_bottom">9.0dip</dimen>
+    <dimen name="notif_card_info_margin_bottom">3.0dip</dimen>
     <dimen name="notif_card_info_margin_top">7.0dip</dimen>
     <dimen name="notif_card_info_start_margin">11.0dip</dimen>
     <dimen name="notif_card_info_title_end_margin">12.0dip</dimen>

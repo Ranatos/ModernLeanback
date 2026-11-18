@@ -445,6 +445,11 @@ class HomeScreenAdapter(
 
     override fun onBindViewHolder(holder: HomeViewHolder, position: Int) {
         holder.itemView.isActivated = position == mActiveItemIndex
+        if (modernHome && holder.itemView is ActiveFrame) {
+            val view = holder.itemView
+            val top = if (position == 0) 0 else view.resources.getDimensionPixelSize(R.dimen.home_row_heading_top)
+            view.setPaddingRelative(view.paddingStart, top, view.paddingEnd, view.paddingBottom)
+        }
     }
 
     fun getRecommendationRowIndex(): Int {

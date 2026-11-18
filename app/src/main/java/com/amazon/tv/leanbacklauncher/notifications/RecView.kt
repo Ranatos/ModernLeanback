@@ -376,8 +376,9 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         if (!hasFocus()) return mImageHeight
         bindExpandedInfoArea()
         if (mInfoAreaExpandedHeight == 0) measureExpandedInfoArea(calculateCardWidth())
-        // Include the focus enlargement; transforms are invisible to RecyclerView measurement.
-        return ceil((mImageHeight + mInfoAreaExpandedHeight) * mScaleFactor.toDouble()).toInt()
+        // Scaling uses the card's center pivot: only half the enlargement extends below it.
+        val bottomScale = 1.0 + (mScaleFactor - 1.0) / 2.0
+        return ceil((mImageHeight + mInfoAreaExpandedHeight) * bottomScale).toInt()
     }
 
     private fun calculateCardWidth(): Int {
