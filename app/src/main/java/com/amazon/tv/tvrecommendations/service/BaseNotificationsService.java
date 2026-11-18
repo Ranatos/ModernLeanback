@@ -1,6 +1,5 @@
 package com.amazon.tv.tvrecommendations.service;
 
-import android.app.Notification;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -8,7 +7,11 @@ import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.NetworkInfo;
 import android.os.Build.VERSION;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.os.UserHandle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -16,6 +19,9 @@ import android.text.TextUtils;
 import android.util.Log;
 
 import com.amazon.tv.tvrecommendations.service.RecommendationsManager.NotificationResolver;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public abstract class BaseNotificationsService extends NotificationListenerService implements NotificationResolver {
     private ConnectivityManager mConnectivityManager;
@@ -25,6 +31,14 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
     private BroadcastReceiver mReceiver;
     private final String mTag;
     private final boolean mUnbundled;
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final Map<String, StatusBarNotification> mPendingNotifications = new LinkedHashMap<>();
+    private HandlerThread mFetchThread;
+    private Handler mFetchHandler;
+    private boolean mListenerConnected;
+    private boolean mFetchingNotifications;
+    private int mFetchGeneration;
+    private volatile boolean mDestroyed;
 
     public BaseNotificationsService(boolean unbundled, RankerParametersFactory rankerParametersFactory) {
         this.mUnbundled = unbundled;
@@ -34,6 +48,9 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
 
     public void onCreate() {
         super.onCreate();
+        mFetchThread = new HandlerThread("RecommendationSnapshot");
+        mFetchThread.start();
+        mFetchHandler = new Handler(mFetchThread.getLooper());
         // UserManager manager = (UserManager) getApplicationContext().getSystemService(Context.USER_SERVICE);
         // this.mCurrentUser = manager.getUserProfiles().get(0); // todo hacky
         Context appContext = getApplicationContext();
@@ -55,8 +72,14 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
     }
 
     public void onDestroy() {
+        mDestroyed = true;
+        invalidateNotificationFetch();
+        mMainHandler.removeCallbacksAndMessages(null);
+        mFetchHandler.removeCallbacksAndMessages(null);
+        mFetchThread.quitSafely();
         getApplicationContext().unregisterReceiver(this.mReceiver);
         this.mManager.onDestroy();
+        super.onDestroy();
     }
 
     public void cancelRecommendation(String key) {
@@ -85,32 +108,75 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
     }
 
     public void fetchExistingNotifications() {
-        final StatusBarNotification[] snotifications = getActiveNotifications();
-
-        /* Get rid of any recommendations already ruined by Amazon's hand... */
-        if (snotifications != null && snotifications.length > 0)
-            for (StatusBarNotification sbn : snotifications) {
-                Notification notification = sbn.getNotification();
-                // if (BuildConfig.DEBUG) Log.d(this.mTag, "fetchExistingNotifications: get " + notification);
-
-                // FIXME (issue with com.amazon.device.sale.service)
-                if (notification.largeIcon == null) {
-                    cancelNotification(sbn.getKey());
-                    // if (BuildConfig.DEBUG) Log.d(this.mTag, "fetchExistingNotifications: cancel " + notification);
-                }
+        // Client registration can request another snapshot while the first one is still loading.
+        if (mDestroyed || !mListenerConnected || mFetchingNotifications) {
+            return;
+        }
+        mFetchingNotifications = true;
+        mPendingNotifications.clear();
+        final int generation = ++mFetchGeneration;
+        mFetchHandler.post(() -> {
+            long startedAt = SystemClock.elapsedRealtime();
+            StatusBarNotification[] snapshot;
+            try {
+                // Android 7 unpacks notification bitmaps inside this call.
+                snapshot = getActiveNotifications();
+            } catch (RuntimeException error) {
+                Log.w(mTag, "Unable to read recommendation snapshot", error);
+                mMainHandler.post(() -> finishNotificationFetch(generation, null));
+                return;
             }
+            if (mDestroyed) {
+                return;
+            }
+            Log.i(mTag, "Recommendation snapshot loaded on worker in "
+                    + (SystemClock.elapsedRealtime() - startedAt) + " ms");
+            final StatusBarNotification[] notifications = snapshot;
+            mMainHandler.post(() -> finishNotificationFetch(generation, notifications));
+        });
+    }
 
-        onFetchExistingNotifications(getActiveNotifications()); // 1
+    private void finishNotificationFetch(int generation, StatusBarNotification[] notifications) {
+        if (mDestroyed || !mListenerConnected || generation != mFetchGeneration) {
+            return;
+        }
+        mFetchingNotifications = false;
+        if (notifications == null) {
+            mPendingNotifications.clear();
+            return;
+        }
+
+        Map<String, StatusBarNotification> current = new LinkedHashMap<>();
+        for (StatusBarNotification notification : notifications) {
+            if (notification != null) {
+                current.put(notification.getKey(), notification);
+            }
+        }
+        // Keep posts, updates and removals received after the snapshot request began.
+        for (Map.Entry<String, StatusBarNotification> change : mPendingNotifications.entrySet()) {
+            if (change.getValue() == null) {
+                current.remove(change.getKey());
+            } else {
+                current.put(change.getKey(), change.getValue());
+            }
+        }
+        mPendingNotifications.clear();
+        onFetchExistingNotifications(current.values().toArray(new StatusBarNotification[0]));
+    }
+
+    private void invalidateNotificationFetch() {
+        mListenerConnected = false;
+        mFetchingNotifications = false;
+        mFetchGeneration++;
+        mPendingNotifications.clear();
     }
 
     protected void onFetchExistingNotifications(StatusBarNotification[] notifications) {
         // if (BuildConfig.DEBUG) Log.d(this.mTag, " onFetchExistingNotifications +++ resetNotifications +++");
         this.mManager.resetNotifications();
-        int i = 0;
         for (StatusBarNotification sbn : notifications) {
-            // && sbn.getUser().equals(this.mCurrentUser)
-            if (RecommendationsUtil.isRecommendation(sbn)) {
-                i++;
+            // Ignore malformed recommendation cards without cancelling unrelated notifications.
+            if (RecommendationsUtil.isRecommendation(sbn) && sbn.getNotification().largeIcon != null) {
                 this.mManager.addNotification(sbn);
                 // if (BuildConfig.DEBUG) Log.d(this.mTag, " onFetchExistingNotifications +++ isRecommendation: ADD +++ " + i);
             } else if (RecommendationsUtil.isCaptivePortal(getApplicationContext(), sbn)) {
@@ -120,6 +186,7 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
     }
 
     public void onListenerConnected() {
+        mListenerConnected = true;
         if (VERSION.SDK_INT >= 23) {
             requestInterruptionFilter(4);
         } else if (VERSION.SDK_INT >= 21) {
@@ -127,6 +194,13 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
         }
         // todo setOnNotificationPostedTrim(1);
         this.mManager.sendConnectionStatus(true);
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        invalidateNotificationFetch();
+        this.mManager.sendConnectionStatus(false);
+        super.onListenerDisconnected();
     }
 
     public IBinder onBind(Intent intent) {
@@ -138,12 +212,19 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
 
     public boolean onUnbind(Intent intent) {
         if ("android.service.notification.NotificationListenerService".equals(intent.getAction())) {
+            invalidateNotificationFetch();
             this.mManager.sendConnectionStatus(false);
         }
         return super.onUnbind(intent);
     }
 
     public void onNotificationPosted(StatusBarNotification sbn) {
+        if (sbn == null) {
+            return;
+        }
+        if (mFetchingNotifications) {
+            mPendingNotifications.put(sbn.getKey(), sbn);
+        }
         // sbn.getUser().equals(this.mCurrentUser)
         if (RecommendationsUtil.isRecommendation(sbn)) {
             this.mManager.addNotification(sbn);
@@ -154,6 +235,12 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
     }
 
     public void onNotificationRemoved(StatusBarNotification sbn) {
+        if (sbn == null) {
+            return;
+        }
+        if (mFetchingNotifications) {
+            mPendingNotifications.put(sbn.getKey(), null);
+        }
         // && sbn.getUser().equals(this.mCurrentUser)
         if (RecommendationsUtil.isRecommendation(sbn)) {
             this.mManager.removeNotification(sbn);

@@ -1211,6 +1211,11 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     private fun addWidget(refresh: Boolean) {
         val wrapper: ViewGroup? = findViewById<View>(R.id.widget_wrapper) as? LinearLayout?
         wrapper?.let { wrap ->
+            if (Util.isAmazonDev(this) && wrap.findViewById<View>(R.id.home_status) != null) {
+                homeConnectionStatus?.bind(wrap.findViewById(R.id.home_status))
+                initializeWeather()
+                return
+            }
             if (refresh || mAppWidgetHostView == null) {
                 wrap.removeAllViews()
                 var success = false
