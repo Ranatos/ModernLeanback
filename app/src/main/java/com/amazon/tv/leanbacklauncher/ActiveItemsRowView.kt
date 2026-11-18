@@ -28,6 +28,49 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     //    private val TAG by lazy { if (BuildConfig.DEBUG) ("[*]" + javaClass.simpleName).take(21) else javaClass.simpleName }
     protected open val circularNavigationEnabled: Boolean get() = true
     private var keepAtListStart = true
+    private var circularTransitionInProgress = false
+    private val finishCircularTransition = Runnable {
+        if (circularTransitionInProgress) {
+            animate().alpha(1f).translationX(0f).setDuration(140L).withEndAction {
+                circularTransitionInProgress = false
+            }.start()
+        }
+    }
+
+    private fun animateCircularTransition(forward: Boolean) {
+        circularTransitionInProgress = true
+        val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
+        val distance = 36f * resources.displayMetrics.density * if (rightward) 1f else -1f
+        animate().alpha(0f).translationX(-distance).setDuration(90L).withEndAction {
+            val count = adapter?.itemCount ?: 0
+            translationX = distance
+            if (count == 0) {
+                finishCircularTransition.run()
+            } else {
+                val target = if (forward) 0 else count - 1
+                keepAtListStart = target == 0
+                setSelectedPosition(target, object : ViewHolderTask {
+                    override fun run(viewHolder: RecyclerView.ViewHolder) {
+                        if (hasFocus()) viewHolder.itemView.requestFocus()
+                        removeCallbacks(finishCircularTransition)
+                        finishCircularTransition.run()
+                    }
+                })
+                // Also restore visibility if the feed changes while the target is being laid out.
+                postDelayed(finishCircularTransition, 250L)
+            }
+        }.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(finishCircularTransition)
+        removeCallbacks(restoreListStart)
+        animate().withEndAction(null).cancel()
+        alpha = 1f
+        translationX = 0f
+        circularTransitionInProgress = false
+        super.onDetachedFromWindow()
+    }
     private val restoreListStart = Runnable {
         if (keepAtListStart && (adapter?.itemCount ?: 0) > 0) selectedPosition = 0
     }
@@ -43,6 +86,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
         val horizontal = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
             event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
         if (event.action == KeyEvent.ACTION_DOWN && horizontal && hasFocus()) {
+            if (circularTransitionInProgress) return true
             keepAtListStart = false
             removeCallbacks(restoreListStart)
             val count = adapter?.itemCount ?: 0
@@ -57,11 +101,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
             }
             if (target >= 0) {
                 keepAtListStart = target == 0
-                setSelectedPosition(target, object : ViewHolderTask {
-                    override fun run(viewHolder: RecyclerView.ViewHolder) {
-                        if (hasFocus()) viewHolder.itemView.requestFocus()
-                    }
-                })
+                animateCircularTransition(forward)
                 return true
             }
             val handled = super.dispatchKeyEvent(event)
