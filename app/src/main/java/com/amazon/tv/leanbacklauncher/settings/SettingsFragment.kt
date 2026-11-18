@@ -32,6 +32,7 @@ import com.amazon.tv.firetv.leanbacklauncher.util.FireTVUtils
 import com.amazon.tv.firetv.leanbacklauncher.util.SharedPreferencesUtil
 import com.amazon.tv.leanbacklauncher.BuildConfig
 import com.amazon.tv.leanbacklauncher.LauncherApp
+import com.amazon.tv.leanbacklauncher.HomeRowOrder
 import com.amazon.tv.leanbacklauncher.HomeAppearance
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.UpdateActivity
@@ -869,6 +870,47 @@ class WeatherPreferenceFragment : LeanbackPreferenceFragmentCompat() {
                     .setNegativeButton(android.R.string.cancel, null).show()
             }
             dialog.setOnCancelListener { lookup.cancel() }
+        }
+    }
+}
+
+
+class RowOrderPreferenceFragment : LeanbackPreferenceFragmentCompat() {
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        rebuild()
+    }
+
+    private fun rebuild() {
+        val ctx = requireContext()
+        val rows = HomeRowOrder.read(ctx)
+        preferenceScreen = preferenceManager.createPreferenceScreen(ctx).apply {
+            title = getString(R.string.home_rows_order_title)
+            rows.forEachIndexed { index, type ->
+                addPreference(Preference(ctx).apply {
+                    key = type.name
+                    title = "${index + 1}. ${getString(HomeRowOrder.title(type))}"
+                    summary = getString(R.string.home_rows_order_move)
+                    setOnPreferenceClickListener {
+                        // Choose the destination directly; this also works with a TV remote.
+                        AlertDialog.Builder(ctx)
+                            .setTitle(getString(HomeRowOrder.title(type)))
+                            .setSingleChoiceItems(rows.mapIndexed { i, row ->
+                                "${i + 1}. ${getString(HomeRowOrder.title(row))}"
+                            }.toTypedArray(), index) { dialog, destination ->
+                                if (destination != index) {
+                                    val updated = rows.toMutableList()
+                                    updated.removeAt(index)
+                                    updated.add(destination, type)
+                                    HomeRowOrder.save(ctx, updated)
+                                    SettingsFragment.needRestartHome = true
+                                    rebuild()
+                                }
+                                dialog.dismiss()
+                            }.setNegativeButton(android.R.string.cancel, null).show()
+                        true
+                    }
+                })
+            }
         }
     }
 }

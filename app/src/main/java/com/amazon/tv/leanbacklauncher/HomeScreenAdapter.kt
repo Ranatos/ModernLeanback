@@ -269,6 +269,9 @@ class HomeScreenAdapter(
         )
         // TODO Notifications view... buildRow(RowType.ACTUAL_NOTIFICATIONS, position++, null, null, null, R.dimen.home_scroll_size_notifications, false);
 
+        val order = HomeRowOrder.read(mMainActivity)
+        mAllRowsList.sortBy { if (it.type == RowType.SEARCH) -1 else order.indexOf(it.type) }
+        mAllRowsList.forEachIndexed { index, row -> row.position = index }
         val comp = ListComparator()
         Collections.sort(mAllRowsList, comp)
         Collections.sort(mVisRowsList, comp)
@@ -432,15 +435,17 @@ class HomeScreenAdapter(
     }
 
     fun getRecommendationRowIndex(): Int {
-        val continuing = getRowIndex(RowType.NOTIFICATIONS.code)
-        return if (continuing >= 0) continuing else getRowIndex(RowType.FOR_YOU.code)
+        return mVisRowsList.indexOfFirst {
+            it.type == RowType.NOTIFICATIONS || it.type == RowType.FOR_YOU
+        }
     }
 
     fun focusFirstRecommendation(grid: BaseGridView) {
-        val index = listOf(RowType.NOTIFICATIONS, RowType.FOR_YOU).firstNotNullOfOrNull { type ->
-            val rowIndex = getRowIndex(type.code)
-            rowIndex.takeIf { it >= 0 && (mVisRowsList[it].adapter?.itemCount ?: 0) > 0 }
-        } ?: firstAppRow()
+        val mediaIndex = mVisRowsList.indexOfFirst {
+            (it.type == RowType.NOTIFICATIONS || it.type == RowType.FOR_YOU) &&
+                (it.adapter?.itemCount ?: 0) > 0
+        }
+        val index = if (mediaIndex >= 0) mediaIndex else firstAppRow()
         focusHomeRow(grid, index)
     }
 

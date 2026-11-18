@@ -231,4 +231,7 @@ Rufe die Einstellungen auf, um sie zu aktivieren"</string>
     <string name="weather_speed_i">mph</string>
     <string name="weather_speed_m">m/s</string>
     <string name="weather_wind">Wind %3$s %1$s %2$s</string>
+    <string name="home_rows_order_title">Reihenfolge der Leisten</string>
+    <string name="home_rows_order_description">Reihenfolge aller Leisten auf der Startseite festlegen, auch ausgeblendeter Leisten.</string>
+    <string name="home_rows_order_move">Auswählen, um die Position zu ändern</string>
 </resources>

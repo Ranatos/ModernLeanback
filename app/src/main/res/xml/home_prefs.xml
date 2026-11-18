@@ -3,6 +3,12 @@
     android:key="home_prefs"
     android:title="@string/home_screen_order_action_title">
     <PreferenceCategory>
+        <Preference
+            android:key="row_order"
+            android:title="@string/home_rows_order_title"
+            android:summary="@string/home_rows_order_description"
+            app:fragment="com.amazon.tv.leanbacklauncher.settings.RowOrderPreferenceFragment" />
+
 
         <Preference
             android:key="rows_prefs"

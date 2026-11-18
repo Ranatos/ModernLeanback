@@ -39,6 +39,9 @@ import kotlin.math.roundToInt
 abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     DimmableItem, ParticipatesInLaunchAnimation, ParticipatesInScrollAnimation,
     OnFocusLevelChangeListener {
+    private val artworkPath = Path()
+    private val artworkBounds = RectF()
+    private var artworkRadius = 0f
     private val mBackground: Drawable?
     private val mBackgroundColor: Int
     private var mBadgeIcon: Drawable? = null
@@ -136,7 +139,11 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
                     bar.max = progressMax
                     bar.progress = progress
                 }
-                mDimmer.addDimTarget(mProgressDrawable)
+            }
+            mProgressBar?.let { bar ->
+                bar.visibility = VISIBLE
+                bar.max = progressMax
+                bar.progress = progress
             }
         } else if (mProgressBar != null) {
             mProgressBar?.visibility = GONE
@@ -263,7 +270,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
             mContentView!!.visibility = View.VISIBLE
             mContentView.alpha = 1.0f
         } else {
-            mSourceNameView!!.visibility = View.VISIBLE
+            mSourceNameView!!.visibility = View.GONE
             mSourceNameView.alpha = 1.0f
             mTitleView!!.visibility = View.GONE
             mContentView!!.visibility = View.GONE
@@ -279,7 +286,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
                 bindExpandedInfoArea()
                 requestLayout()
             }
-            mSourceNameView!!.visibility = VISIBLE
+            mSourceNameView!!.visibility = GONE
             mTitleView!!.visibility = VISIBLE
             mContentView!!.visibility = VISIBLE
             if (mInfoAreaExpandedHeight == 0) {
@@ -343,7 +350,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         val cardWidth = calculateCardWidth()
         if (mProgressBar != null && mProgressBar!!.visibility == 0) {
             mProgressBar!!.measure(
-                MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec((cardWidth - 24 * resources.displayMetrics.density).toInt().coerceAtLeast(0), MeasureSpec.EXACTLY),
                 MeasureSpec.makeMeasureSpec(mProgressBarHeight, MeasureSpec.EXACTLY)
             )
         }
@@ -424,7 +431,9 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     protected fun layoutProgressBar(width: Int) {
-        mProgressBar?.layout(0, mImageHeight - mProgressBarHeight, width, mImageHeight)
+        val inset = (12 * resources.displayMetrics.density).roundToInt()
+        val bottom = mImageHeight - inset
+        mProgressBar?.layout(inset, bottom - mProgressBarHeight, width - inset, bottom)
     }
 
     protected fun layoutSourceName(width: Int, isLayoutRtl: Boolean) {
@@ -510,15 +519,20 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     public override fun onDraw(canvas: Canvas) {
+        canvas.save()
+        artworkBounds.set(0f, 0f, width.toFloat(), mImageHeight.toFloat())
+        artworkPath.reset()
+        artworkPath.addRoundRect(artworkBounds, artworkRadius, artworkRadius, Path.Direction.CW)
+        canvas.clipPath(artworkPath)
         if (mImage != null) {
             mImage!!.draw(canvas)
         } else {
             sPaint.color = mInfoAreaColor
             canvas.drawRect(0.0f, 0.0f, width.toFloat(), mImageHeight.toFloat(), sPaint)
         }
-        mInfoBackground.color = ColorUtils.blendARGB(mBackgroundColor, mInfoAreaColor, mFocusLevel)
-        mInfoBackground.draw(canvas)
-        mBadgeIcon?.let { badge ->
+        canvas.restore()
+        mBadgeIcon?.takeIf { mFocusLevel > 0f }?.let { badge ->
+            badge.alpha = (255 * mFocusLevel).roundToInt()
             canvas.save()
             canvas.concat(mBadgeIconMatrix)
             badge.draw(canvas)
@@ -634,8 +648,13 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         if (modernCorners || launcherConfiguration?.isRoundCornersEnabled == true) {
             val radius = if (modernCorners) resources.getDimension(R.dimen.home_artwork_corner_radius)
                 else context.resources.getDimension(R.dimen.banner_corner_radius)
-            outlineProvider = RoundedRectOutlineProvider(radius)
-            clipToOutline = true
+            artworkRadius = radius
+            outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, mImageHeight, radius)
+                }
+            }
+            clipToOutline = false
         }
         mDimmer = ViewDimmer(this)
         mInfoBackground = ColorDrawable()
@@ -643,7 +662,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mPackageManager = getContext().packageManager
 
         val res = context.resources
-        mBackground = ContextCompat.getDrawable(context, R.drawable.rec_card_background)
+        mBackground = ColorDrawable(Color.TRANSPARENT)
         mImageMinWidth = res.getDimensionPixelSize(R.dimen.notif_card_img_min_width)
         mImageMaxWidth = res.getDimensionPixelSize(R.dimen.notif_card_img_max_width)
         mImageHeight = res.getDimensionPixelSize(R.dimen.notif_card_img_height)
@@ -652,7 +671,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mInfoAreaPaddingTop = res.getDimensionPixelOffset(R.dimen.notif_card_info_margin_top)
         mInfoAreaPaddingEnd = res.getDimensionPixelOffset(R.dimen.notif_card_info_badge_end_margin)
         mInfoAreaPaddingBottom = res.getDimensionPixelOffset(R.dimen.notif_card_info_margin_bottom)
-        mInfoAreaCollapsedHeight = res.getDimensionPixelSize(R.dimen.notif_card_info_height)
+        mInfoAreaCollapsedHeight = 0
         mInfoAreaDefaultColor = ContextCompat.getColor(context, R.color.notif_background_color)
         mGapBetweenSourceNameAndBadge = res.getDimensionPixelOffset(R.dimen.notif_card_info_badge_start_margin)
         mBadgeSize = res.getDimensionPixelSize(R.dimen.notif_card_extra_badge_size)
@@ -664,16 +683,19 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mSourceNameView = createTextView(sourceNameTextSize, sourceNameTextColor)
         mSourceNameView.gravity = Gravity.CENTER_VERTICAL
         mSourceNameView.setLines(1)
+        mSourceNameView.visibility = GONE
         addView(mSourceNameView)
         mDimmer.addDimTarget(mSourceNameView)
         val titleTextSize = res.getDimension(R.dimen.notif_card_title_text_size)
         val titleTextColor = ContextCompat.getColor(context, R.color.notif_title_text_color)
         mTitleView = createTextView(titleTextSize, titleTextColor)
+        mTitleView.visibility = GONE
         addView(mTitleView)
         mDimmer.addDimTarget(mTitleView)
         val contentTextSize = res.getDimension(R.dimen.notif_card_content_text_size)
         val contentTextColor = ContextCompat.getColor(context, R.color.notif_content_text_color)
         mContentView = createTextView(contentTextSize, contentTextColor)
+        mContentView.visibility = GONE
         addView(mContentView)
         mDimmer.addDimTarget(mContentView)
         mFocusAnimator = ViewFocusAnimator(this)
