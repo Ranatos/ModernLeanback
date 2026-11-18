@@ -3,6 +3,8 @@ package com.amazon.tv.leanbacklauncher.notifications
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
+import android.view.ViewTreeObserver
+import com.amazon.tv.leanbacklauncher.R
 import androidx.leanback.widget.OnChildViewHolderSelectedListener
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.leanbacklauncher.ActiveItemsRowView
@@ -12,6 +14,35 @@ class NotificationRowView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyle: Int = 0
 ) : ActiveItemsRowView(context, attrs, defStyle) {
+    var compactMediaLayout = false
+    private val rowFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+        if (compactMediaLayout) requestLayout()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        viewTreeObserver.addOnGlobalFocusChangeListener(rowFocusListener)
+    }
+
+    override fun onDetachedFromWindow() {
+        viewTreeObserver.removeOnGlobalFocusChangeListener(rowFocusListener)
+        super.onDetachedFromWindow()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (!compactMediaLayout) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
+        }
+        // Leanback's horizontal grid cannot infer a reliable cross-axis size from wrap_content.
+        // Supply the image height explicitly, adding metadata only for the focused card.
+        val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
+        val card = focusedChild as? RecView
+        val contentHeight = card?.requiredRowHeight() ?: imageHeight
+        val rowHeight = paddingTop + contentHeight + paddingBottom
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
+    }
+
     private var mIgnoreActivateForBckChange = false
     private var mLastReportedBackground: String? = null
     private var mNotificationListener: NotificationRowListener? = null

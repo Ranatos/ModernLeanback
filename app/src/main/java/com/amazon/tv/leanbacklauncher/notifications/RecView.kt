@@ -372,6 +372,14 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         )
     }
 
+    internal fun requiredRowHeight(): Int {
+        if (!hasFocus()) return mImageHeight
+        bindExpandedInfoArea()
+        if (mInfoAreaExpandedHeight == 0) measureExpandedInfoArea(calculateCardWidth())
+        // Include the focus enlargement; transforms are invisible to RecyclerView measurement.
+        return ceil((mImageHeight + mInfoAreaExpandedHeight) * mScaleFactor.toDouble()).toInt()
+    }
+
     private fun calculateCardWidth(): Int {
         var cardWidth = dataWidth
         var imageHeight = dataHeight

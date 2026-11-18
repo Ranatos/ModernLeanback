@@ -391,7 +391,10 @@ class HomeScreenAdapter(
                             layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
                             measureAllChildren = false
                         }
-                        notifList?.layoutParams?.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                        notifList?.apply {
+                            compactMediaLayout = true
+                            layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                        }
                         view.findViewById<TextView>(R.id.home_media_heading).apply {
                             visibility = View.VISIBLE
                             text = row.title
