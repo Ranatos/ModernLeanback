@@ -433,6 +433,10 @@ class HomeScreenAdapter(
                 RowType.ACTUAL_NOTIFICATIONS -> TODO()
                 //else -> TODO()
             }
+            if (modernHome && view is ActiveFrame) {
+                val headingSpacing = view.resources.getDimensionPixelSize(R.dimen.home_row_heading_top)
+                view.setPaddingRelative(view.paddingStart, headingSpacing, view.paddingEnd, view.paddingBottom)
+            }
             row.rowView = view
             view.tag = row.type.code
         }

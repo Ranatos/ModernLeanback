@@ -1,5 +1,7 @@
 package com.amazon.tv.leanbacklauncher.notifications
 
+import android.animation.ValueAnimator
+import android.view.animation.AccelerateDecelerateInterpolator
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
@@ -15,8 +17,34 @@ class NotificationRowView @JvmOverloads constructor(
     defStyle: Int = 0
 ) : ActiveItemsRowView(context, attrs, defStyle) {
     var compactMediaLayout = false
+    private var animatedContentHeight = -1
+    private var targetContentHeight = -1
+    private var heightAnimator: ValueAnimator? = null
     private val rowFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-        if (compactMediaLayout) requestLayout()
+        if (compactMediaLayout) updateContentHeight()
+    }
+
+    private fun updateContentHeight() {
+        val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
+        val target = (focusedChild as? RecView)?.requiredRowHeight() ?: imageHeight
+        if (target == targetContentHeight) return
+        targetContentHeight = target
+        heightAnimator?.cancel()
+        val start = if (animatedContentHeight >= 0) animatedContentHeight else imageHeight
+        if (!isLaidOut || start == target) {
+            animatedContentHeight = target
+            requestLayout()
+            return
+        }
+        heightAnimator = ValueAnimator.ofInt(start, target).apply {
+            duration = resources.getInteger(R.integer.item_scale_anim_duration).toLong()
+            interpolator = AccelerateDecelerateInterpolator()
+            addUpdateListener {
+                animatedContentHeight = it.animatedValue as Int
+                requestLayout()
+            }
+            start()
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -26,6 +54,10 @@ class NotificationRowView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         viewTreeObserver.removeOnGlobalFocusChangeListener(rowFocusListener)
+        heightAnimator?.cancel()
+        heightAnimator = null
+        animatedContentHeight = -1
+        targetContentHeight = -1
         super.onDetachedFromWindow()
     }
 
@@ -37,8 +69,7 @@ class NotificationRowView @JvmOverloads constructor(
         // Leanback's horizontal grid cannot infer a reliable cross-axis size from wrap_content.
         // Supply the image height explicitly, adding metadata only for the focused card.
         val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
-        val card = focusedChild as? RecView
-        val contentHeight = card?.requiredRowHeight() ?: imageHeight
+        val contentHeight = if (animatedContentHeight >= 0) animatedContentHeight else imageHeight
         val rowHeight = paddingTop + contentHeight + paddingBottom
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))
     }
