@@ -290,5 +290,6 @@ or recommendations will not work properly."</string>
     <string name="weather_wind">wind %3$s %1$s %2$s</string>
     <string name="home_rows_order_title">Row order</string>
     <string name="home_rows_order_description">Set the order of all home screen rows, including hidden rows.</string>
-    <string name="home_rows_order_move">Select to move to another position</string>
+    <string name="home_rows_order_move">Press OK to pick up and move</string>
+    <string name="home_rows_order_moving">Move with ↑/↓. Press OK to place.</string>
 </resources>

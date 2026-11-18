@@ -50,8 +50,8 @@
     <dimen name="home_app_tile_width">86dp</dimen>
     <dimen name="home_app_tile_height">94dp</dimen>
     <dimen name="home_app_icon_size">66dp</dimen>
-    <dimen name="home_artwork_corner_radius">9dp</dimen>
-    <dimen name="home_app_banner_corner_radius">12dp</dimen>
+    <dimen name="home_artwork_corner_radius">16dp</dimen>
+    <dimen name="home_app_banner_corner_radius">16dp</dimen>
     <dimen name="home_first_row_top">4dp</dimen>
     <dimen name="home_row_title_size">14sp</dimen>
     <color name="home_row_title_color">#DADCE0</color>

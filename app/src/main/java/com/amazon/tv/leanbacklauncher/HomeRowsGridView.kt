@@ -17,6 +17,7 @@ class HomeRowsGridView @JvmOverloads constructor(
     private val modernHome = Util.isAmazonDev(context)
     private var previousTops: Map<View, Float>? = null
     private var pendingDraw = false
+    private var scrolledSinceCapture = 0
     private val transitionDraw = object : ViewTreeObserver.OnPreDrawListener {
         override fun onPreDraw(): Boolean {
             viewTreeObserver.removeOnPreDrawListener(this)
@@ -24,11 +25,11 @@ class HomeRowsGridView @JvmOverloads constructor(
             val before = previousTops
             previousTops = null
             // A real smooth scroll already supplies the movement. Only animate direct relayouts.
-            if (before != null && scrollState == RecyclerView.SCROLL_STATE_IDLE) {
+            if (before != null) {
                 for (i in 0 until childCount) {
                     val row = getChildAt(i)
                     val oldTop = before[row] ?: continue
-                    val offset = oldTop - row.top
+                    val offset = oldTop - scrolledSinceCapture - row.top
                     if (kotlin.math.abs(offset) > 0.5f) {
                         row.translationY = offset
                         row.animate().translationY(0f).setDuration(200L)
@@ -52,11 +53,7 @@ class HomeRowsGridView @JvmOverloads constructor(
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val vertical = event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
         if (modernHome && vertical && event.action == KeyEvent.ACTION_DOWN) {
-            previousTops = (0 until childCount).associate { index ->
-                val row = getChildAt(index)
-                row to (row.top + row.translationY)
-            }
-            clearRowMotion()
+            capturePositions()
         }
         val handled = super.dispatchKeyEvent(event)
         if (previousTops != null && !pendingDraw) {
@@ -76,9 +73,28 @@ class HomeRowsGridView @JvmOverloads constructor(
         }
     }
 
-    override fun onScrollStateChanged(state: Int) {
-        super.onScrollStateChanged(state)
-        if (state != RecyclerView.SCROLL_STATE_IDLE) clearRowMotion()
+    private fun capturePositions() {
+        previousTops = (0 until childCount).associate { index ->
+            val row = getChildAt(index)
+            row to (row.top + row.translationY)
+        }
+        scrolledSinceCapture = 0
+        clearRowMotion()
+    }
+
+    override fun requestChildFocus(child: View?, focused: View?) {
+        if (modernHome && previousTops == null && hasFocus()) capturePositions()
+        super.requestChildFocus(child, focused)
+        if (previousTops != null && !pendingDraw) {
+            pendingDraw = true
+            viewTreeObserver.addOnPreDrawListener(transitionDraw)
+            invalidate()
+        }
+    }
+
+    override fun onScrolled(dx: Int, dy: Int) {
+        if (previousTops != null) scrolledSinceCapture += dy
+        super.onScrolled(dx, dy)
     }
 
     override fun onDetachedFromWindow() {

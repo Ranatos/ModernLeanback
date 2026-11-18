@@ -29,46 +29,96 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     protected open val circularNavigationEnabled: Boolean get() = true
     private var keepAtListStart = true
     private var circularTransitionInProgress = false
-    private val finishCircularTransition = Runnable {
-        if (circularTransitionInProgress) {
-            animate().alpha(1f).translationX(0f).setDuration(140L).withEndAction {
-                circularTransitionInProgress = false
-            }.start()
+    private var carouselSnapshot: android.graphics.Bitmap? = null
+    private var carouselAnimator: android.animation.ValueAnimator? = null
+    private var carouselOffset = 0f
+    private var carouselDistance = 0f
+    private var carouselWaiting = false
+    private val cancelCarousel = Runnable { clearCarousel() }
+
+    private fun clearCarousel() {
+        carouselAnimator?.cancel()
+        carouselAnimator = null
+        carouselSnapshot?.recycle()
+        carouselSnapshot = null
+        carouselOffset = 0f
+        carouselWaiting = false
+        circularTransitionInProgress = false
+        removeCallbacks(cancelCarousel)
+        invalidate()
+    }
+
+    override fun dispatchDraw(canvas: android.graphics.Canvas) {
+        val snapshot = carouselSnapshot
+        if (snapshot == null) {
+            super.dispatchDraw(canvas)
+            return
+        }
+        val save = canvas.save()
+        canvas.translate(if (carouselWaiting) 0f else carouselOffset - carouselDistance, 0f)
+        canvas.drawBitmap(snapshot, 0f, 0f, null)
+        canvas.restoreToCount(save)
+        if (!carouselWaiting) {
+            val incoming = canvas.save()
+            canvas.translate(carouselOffset, 0f)
+            super.dispatchDraw(canvas)
+            canvas.restoreToCount(incoming)
         }
     }
 
     private fun animateCircularTransition(forward: Boolean) {
+        if (width <= 0 || height <= 0) return
+        val oldCard = findViewHolderForAdapterPosition(selectedPosition)?.itemView ?: return
+        val oldLeft = oldCard.left
+        val oldRight = oldCard.right
+        val snapshot = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        draw(android.graphics.Canvas(snapshot))
         circularTransitionInProgress = true
-        val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
-        val distance = 36f * resources.displayMetrics.density * if (rightward) 1f else -1f
-        animate().alpha(0f).translationX(-distance).setDuration(90L).withEndAction {
-            val count = adapter?.itemCount ?: 0
-            translationX = distance
-            if (count == 0) {
-                finishCircularTransition.run()
-            } else {
-                val target = if (forward) 0 else count - 1
-                keepAtListStart = target == 0
-                setSelectedPosition(target, object : ViewHolderTask {
-                    override fun run(viewHolder: RecyclerView.ViewHolder) {
-                        if (hasFocus()) viewHolder.itemView.requestFocus()
-                        removeCallbacks(finishCircularTransition)
-                        finishCircularTransition.run()
+        carouselSnapshot = snapshot
+        carouselWaiting = true
+        val count = adapter?.itemCount ?: 0
+        if (count == 0) { clearCarousel(); return }
+        val target = if (forward) 0 else count - 1
+        keepAtListStart = target == 0
+        itemAnimator?.endAnimations()
+        setSelectedPosition(target, object : ViewHolderTask {
+            override fun run(viewHolder: RecyclerView.ViewHolder) {
+                if (!circularTransitionInProgress) return
+                if (hasFocus()) viewHolder.itemView.requestFocus()
+                // Wait for final bounds, then place the target directly beyond the outgoing card.
+                postOnAnimation {
+                    if (!circularTransitionInProgress) return@postOnAnimation
+                    val card = viewHolder.itemView
+                    val gap = resources.getDimensionPixelSize(R.dimen.inter_card_spacing)
+                    val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
+                    carouselDistance = if (rightward) (oldRight + gap - card.left).toFloat()
+                        else (oldLeft - gap - card.right).toFloat()
+                    carouselOffset = carouselDistance
+                    carouselWaiting = false
+                    carouselAnimator = android.animation.ValueAnimator.ofFloat(carouselDistance, 0f).apply {
+                        duration = 240L
+                        interpolator = android.view.animation.DecelerateInterpolator()
+                        addUpdateListener { carouselOffset = it.animatedValue as Float; invalidate() }
+                        addListener(object : android.animation.AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: android.animation.Animator) {
+                                carouselSnapshot?.recycle()
+                                carouselSnapshot = null
+                                circularTransitionInProgress = false
+                                removeCallbacks(cancelCarousel)
+                                invalidate()
+                            }
+                        })
+                        start()
                     }
-                })
-                // Also restore visibility if the feed changes while the target is being laid out.
-                postDelayed(finishCircularTransition, 250L)
+                }
             }
-        }.start()
+        })
+        postDelayed(cancelCarousel, 1500L)
     }
 
     override fun onDetachedFromWindow() {
-        removeCallbacks(finishCircularTransition)
+        clearCarousel()
         removeCallbacks(restoreListStart)
-        animate().withEndAction(null).cancel()
-        alpha = 1f
-        translationX = 0f
-        circularTransitionInProgress = false
         super.onDetachedFromWindow()
     }
     private val restoreListStart = Runnable {
