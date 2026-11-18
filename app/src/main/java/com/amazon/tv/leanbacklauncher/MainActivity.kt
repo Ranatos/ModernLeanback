@@ -165,6 +165,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         private set
     private var mListView: VerticalGridView? = null
     private var homeNavigation: HomeNavigation? = null
+    private var homeConnectionStatus: HomeConnectionStatus? = null
     private var mHomeScreenView: HomeScreenView? = null
     private var mNotificationsView: NotificationRowView? = null
     private var mAppWidgetHostView: AppWidgetHostView? = null
@@ -506,6 +507,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
 
         if (Util.isAmazonDev(this)) {
+            homeConnectionStatus = HomeConnectionStatus(this)
             mListView?.let { grid ->
                 (grid.layoutParams as ViewGroup.MarginLayoutParams).topMargin =
                     resources.getDimensionPixelSize(R.dimen.home_navigation_height)
@@ -930,6 +932,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     override fun onStart() {
         super.onStart()
+        homeConnectionStatus?.start()
         mResetAfterIdleEnabled = false
         try {
             mAppWidgetHost?.startListening()
@@ -1076,6 +1079,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     override fun onStop() {
+        homeConnectionStatus?.stop()
         mResetAfterIdleEnabled = true
         try {
             mAppWidgetHost?.stopListening()
@@ -1333,6 +1337,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 visibility = View.GONE
             }
         }
+        homeConnectionStatus?.bind(status)
         initializeWeather()
     }
 

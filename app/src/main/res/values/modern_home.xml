@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_wifi_signal">Wi-Fi signal %1$d of %2$d. Open network settings</string>
+    <string name="home_wifi_disconnected">Wi-Fi disconnected. Open network settings</string>
+    <string name="home_wifi_disabled">Wi-Fi off. Open network settings</string>
+    <string name="home_bluetooth_settings">Bluetooth settings</string>
+    <string name="home_bluetooth_enabled">Bluetooth on. Open Bluetooth settings</string>
+    <string name="home_bluetooth_disabled">Bluetooth off. Open Bluetooth settings</string>
+    <string name="home_show_bluetooth_title">Show Bluetooth icon</string>
+    <string name="home_show_bluetooth_description">Show Bluetooth status and a shortcut to Bluetooth settings in the top bar</string>
+
     <string name="home_show_wifi_title">Show Wi-Fi icon</string>
-    <string name="home_show_wifi_description">Show the network settings shortcut in the top bar</string>
+    <string name="home_show_wifi_description">Show Wi-Fi signal strength and a shortcut to network settings in the top bar</string>
     <string name="home_edit_launcher">Launcher settings</string>
     <string name="modern_home_label">Home</string>
     <string name="modern_home_recommendations">For you</string>

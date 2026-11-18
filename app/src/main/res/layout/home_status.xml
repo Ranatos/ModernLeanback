@@ -21,6 +21,13 @@
             android:src="@drawable/home_material_wifi" />
 
         <ImageButton
+            android:id="@+id/home_bluetooth_button"
+            android:visibility="gone"
+            style="@style/HomeStatusButton"
+            android:contentDescription="@string/home_bluetooth_settings"
+            android:src="@drawable/home_material_bluetooth" />
+
+        <ImageButton
             android:id="@+id/home_edit_button"
             style="@style/HomeStatusButton"
             android:contentDescription="@string/home_edit_launcher"

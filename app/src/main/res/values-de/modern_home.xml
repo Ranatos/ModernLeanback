@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_wifi_signal">WLAN-Empfang %1$d von %2$d. Netzwerkeinstellungen öffnen</string>
+    <string name="home_wifi_disconnected">WLAN nicht verbunden. Netzwerkeinstellungen öffnen</string>
+    <string name="home_wifi_disabled">WLAN ausgeschaltet. Netzwerkeinstellungen öffnen</string>
+    <string name="home_bluetooth_settings">Bluetooth-Einstellungen</string>
+    <string name="home_bluetooth_enabled">Bluetooth eingeschaltet. Bluetooth-Einstellungen öffnen</string>
+    <string name="home_bluetooth_disabled">Bluetooth ausgeschaltet. Bluetooth-Einstellungen öffnen</string>
+    <string name="home_show_bluetooth_title">Bluetooth-Symbol anzeigen</string>
+    <string name="home_show_bluetooth_description">Bluetooth-Status und Verknüpfung zu den Bluetooth-Einstellungen in der oberen Leiste anzeigen</string>
+
     <string name="home_show_wifi_title">WLAN-Symbol anzeigen</string>
-    <string name="home_show_wifi_description">Verknüpfung zu den Netzwerkeinstellungen in der oberen Leiste anzeigen</string>
+    <string name="home_show_wifi_description">WLAN-Empfang und Verknüpfung zu den Netzwerkeinstellungen in der oberen Leiste anzeigen</string>
     <string name="home_no_user_apps">Keine Benutzer-Apps installiert</string>
     <string name="home_edit_launcher">Launcher-Einstellungen</string>
     <string name="modern_home_label">Startseite</string>
