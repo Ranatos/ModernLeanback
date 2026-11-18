@@ -583,7 +583,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     override fun onBackPressed() {
         if (homeNavigation?.showHome(restoreFocus = true) == true) return
-        super.onBackPressed()
+        if (homeNavigation == null) super.onBackPressed()
         when {
             isInEditMode -> {
                 editModeView?.onBackPressed()
@@ -601,7 +601,11 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 if (mLaunchAnimation.isFinished) {
                     mLaunchAnimation.reset()
                 }
-                dismissLauncher()
+                if (homeNavigation != null) {
+                    homeNavigation?.focusHomeTab()
+                } else {
+                    dismissLauncher()
+                }
             }
         }
     }

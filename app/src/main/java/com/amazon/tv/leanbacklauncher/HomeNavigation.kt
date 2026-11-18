@@ -99,6 +99,10 @@ internal class HomeNavigation(
         return true
     }
 
+    fun focusHomeTab() {
+        homeButton.requestFocus()
+    }
+
     private fun showApps() {
         if (!showingApps) {
             home.findFocus()?.let { homeFocus = it }

@@ -76,10 +76,10 @@ class RecommendationsManager implements Ranker.RankingListener {
         }
 
         public void registerNotificationsClient(IRecommendationsClient client, boolean isPartnerClient) {
-            if (isPartnerClient) {
-                this.mPartnerClients.register(client);
-            } else {
-                this.mClients.register(client);
+            boolean registered = isPartnerClient
+                    ? this.mPartnerClients.register(client) : this.mClients.register(client);
+            if (registered) {
+                sendMessage(obtainMessage(6, isPartnerClient ? 1 : 0, 0, client));
             }
         }
 
@@ -225,6 +225,11 @@ class RecommendationsManager implements Ranker.RankingListener {
                         RecommendationsManager.this.recommendationBatchPostedInt(this.mClients, this.mPartnerClients, operations);
                         this.mCaptivePortalShowing.removeAll(this.mCaptivePortalRemoved);
                         this.mCaptivePortalRemoved.clear();
+                        break;
+                    case 6: // MSG_CLIENT_REGISTERED
+                        RecommendationsManager.this.onClientRegistered(
+                                (IRecommendationsClient) msg.obj, msg.arg1 == 1,
+                                this.mClients, this.mPartnerClients);
                         break;
                 }
             }
@@ -386,7 +391,35 @@ class RecommendationsManager implements Ranker.RankingListener {
 
     public void registerNotificationsClient(IRecommendationsClient client, boolean isPartnerClient) {
         this.mClientHandler.registerNotificationsClient(client, isPartnerClient);
-        this.mClientHandler.enqueueStartIfReady();
+    }
+
+    private void onClientRegistered(IRecommendationsClient client, boolean isPartnerClient,
+                                    RemoteCallbackList<IRecommendationsClient> clients,
+                                    RemoteCallbackList<IRecommendationsClient> partnerClients) {
+        if (!this.mStarted || !this.mConnectedToNotificationService) {
+            startIfReady(clients, partnerClients);
+            return;
+        }
+        try {
+            // A UI reconnect can use the current cards instead of requesting another system snapshot.
+            client.onServiceStatusChanged(true);
+            client.onClearRecommendations(3);
+            if (isPartnerClient) {
+                for (StatusBarNotification notification : this.mPartnerList) {
+                    client.onAddRecommendation(RecommendationsUtil.fromStatusBarNotification(
+                            this.mContext, notification));
+                }
+            } else {
+                for (ArrayList<StatusBarNotification> notifications : this.mPackageToRecSet.values()) {
+                    for (StatusBarNotification notification : notifications) {
+                        client.onAddRecommendation(RecommendationsUtil.fromStatusBarNotification(
+                                this.mContext, notification));
+                    }
+                }
+            }
+        } catch (RemoteException error) {
+            Log.w(this.mTag, "Unable to send cached recommendations to client", error);
+        }
     }
 
     public void unregisterNotificationsClient(IRecommendationsClient client, boolean isPartnerClient) throws RemoteException {

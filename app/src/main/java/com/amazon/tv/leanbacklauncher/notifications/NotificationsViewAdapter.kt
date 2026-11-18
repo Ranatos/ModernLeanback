@@ -157,7 +157,8 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
             if (mAdapter.uiState != 1) {
                 return
             }
-            if (mIsIdle) {
+            if (mIsIdle || mAdapter.syncedList.isEmpty()) {
+                unScheduleUpdateTick()
                 mAdapter.postAllRowUpdates()
                 return
             }
