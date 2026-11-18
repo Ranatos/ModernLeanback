@@ -7,6 +7,7 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.leanbacklauncher.HomeAppearance
+import com.amazon.tv.leanbacklauncher.MainActivity
 import com.amazon.tv.leanbacklauncher.R
 import java.text.Collator
 
@@ -42,7 +43,15 @@ internal class UserAppsAdapter(private val context: Context) :
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppsAdapter.AppBannerViewHolder {
         val layout = if (circular) R.layout.home_app_tile else R.layout.app_banner
-        return AppsAdapter.AppBannerViewHolder(LayoutInflater.from(context).inflate(layout, parent, false), null)
+        return AppsAdapter.AppBannerViewHolder(
+            LayoutInflater.from(context).inflate(layout, parent, false), null
+        ).apply {
+            itemView.setOnLongClickListener {
+                val packageName = this.packageName ?: return@setOnLongClickListener false
+                (context as MainActivity).showAppContextMenu(packageName)
+                true
+            }
+        }
     }
 
     override fun onBindViewHolder(holder: AppsAdapter.AppBannerViewHolder, position: Int) {

@@ -1178,22 +1178,8 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_INFO) {
-            val selectItem = mListView!!.focusedChild
-            if (selectItem is ActiveFrame) {
-                val v = selectItem.mRow
-                val child = v?.focusedChild // TODO
-                if (child is BannerView) {
-                    val holder = child.viewHolder
-                    if (holder != null) { // holder == null when the holder is an input
-                        val pkg = holder.packageName
-                        val intent = Intent(this, AppInfoActivity::class.java)
-                        val bundle = Bundle()
-                        bundle.putString("pkg", pkg)
-                        intent.putExtras(bundle)
-                        startActivity(intent)
-                    }
-                }
-            }
+            val packageName = (currentFocus as? BannerView)?.viewHolder?.packageName
+            packageName?.let(::showAppContextMenu)
             return true
         }
         return if (mShyMode || !isMediaKey(event.keyCode)) {
@@ -1206,6 +1192,10 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
             else -> true
         }
+    }
+
+    internal fun showAppContextMenu(packageName: String) {
+        startActivity(Intent(this, AppInfoActivity::class.java).putExtra("pkg", packageName))
     }
 
     private fun addWidget(refresh: Boolean) {
