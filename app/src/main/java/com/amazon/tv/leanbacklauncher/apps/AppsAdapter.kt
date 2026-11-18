@@ -229,7 +229,7 @@ open class AppsAdapter(
                         }
                     }
                     val artwork = icon ?: drawable
-                    val fittedIcon = LegacyIconAppearance.fitRoundIcon(artwork, roundIcon != null, itemView.resources)
+                    val fittedIcon = LegacyIconAppearance.fitBackgroundIcon(artwork, roundIcon != null, itemView.resources)
                     val legacy = if (fittedIcon == null) LegacyIconAppearance.from(artwork) else null
                     mBannerView?.let { image ->
                         val inset = ((1f - (legacy?.scale ?: 1f)) * image.layoutParams.width / 2).roundToInt()

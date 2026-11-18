@@ -19,7 +19,7 @@ internal data class LegacyIconAppearance(val scale: Float, val backgroundColor: 
         private val fullTile = LegacyIconAppearance(1f)
         private val insetTile = LegacyIconAppearance(2f / 3f)
 
-        fun fitRoundIcon(icon: Drawable?, declaredRound: Boolean, resources: Resources): Drawable? {
+        fun fitBackgroundIcon(icon: Drawable?, declaredRound: Boolean, resources: Resources): Drawable? {
             val bitmap = (icon as? BitmapDrawable)?.bitmap
             if (bitmap == null || !canReadPixels(bitmap) || !bitmap.hasAlpha() || hasOpaqueCorners(bitmap)) {
                 return icon.takeIf { declaredRound }
@@ -36,15 +36,13 @@ internal data class LegacyIconAppearance(val scale: Float, val backgroundColor: 
                 bounds.top + ((height - 1) * y).toInt()
             ))
 
-            // A circle covers these eight points within its visible bounds, with clear corners.
-            // A transparent foreground logo such as a cone does not have this silhouette.
+            // Filled circles and rounded squares both cover these points.
+            // Transparent foreground logos such as cones still need room around them.
             val hasDisk = alphaAt(0.5f, 0.1f) >= 240 && alphaAt(0.9f, 0.5f) >= 240 &&
                 alphaAt(0.5f, 0.9f) >= 240 && alphaAt(0.1f, 0.5f) >= 240 &&
                 alphaAt(0.2f, 0.2f) >= 240 && alphaAt(0.8f, 0.2f) >= 240 &&
                 alphaAt(0.8f, 0.8f) >= 240 && alphaAt(0.2f, 0.8f) >= 240
-            val clearCorners = alphaAt(0.08f, 0.08f) < 32 && alphaAt(0.92f, 0.08f) < 32 &&
-                alphaAt(0.92f, 0.92f) < 32 && alphaAt(0.08f, 0.92f) < 32
-            if (!hasDisk || !clearCorners) return null
+            if (!hasDisk) return null
             if (width == bitmap.width && height == bitmap.height) return icon
 
             return BitmapDrawable(resources, Bitmap.createBitmap(bitmap, bounds.left, bounds.top, width, height))
