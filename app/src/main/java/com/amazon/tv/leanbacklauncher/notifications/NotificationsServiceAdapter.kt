@@ -40,6 +40,8 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
         if (key?.startsWith(RecommendationRows.PREFIX) == true) onRecommendationsUpdate(immediate = true)
     }
     var forYouRow: Boolean = false
+    // Keep random positions stable across refreshes and notification updates.
+    private val forYouRanks = mutableMapOf<String?, Double>()
     private val newestFirst = compareByDescending<TvRecommendation?> { it?.let(::isNowPlaying) == true }
         .thenByDescending { it?.postTime ?: Long.MIN_VALUE }
         .thenBy { it?.key }
@@ -332,9 +334,12 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     override fun visibleRecommendations(): List<TvRecommendation?> {
         val recommendations = super.visibleRecommendations()
         if (isPartnerClient) return recommendations
-        return recommendations.filter { rec ->
+        val visible = recommendations.filter { rec ->
             rec != null && RecommendationRows.accepts(mContext, rec, forYouRow)
         }
+        return if (forYouRow) visible.sortedBy { rec ->
+            forYouRanks.getOrPut(rec?.key) { kotlin.random.Random.nextDouble() }
+        } else visible
     }
 
     private fun isNowPlaying(rec: TvRecommendation): Boolean =
