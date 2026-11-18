@@ -5,7 +5,9 @@ import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewTreeObserver
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.animation.ObjectAnimator
+import android.os.SystemClock
 import androidx.leanback.widget.VerticalGridView
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.leanbacklauncher.util.Util
@@ -18,6 +20,26 @@ class HomeRowsGridView @JvmOverloads constructor(
     private var previousTops: Map<View, Float>? = null
     private var pendingDraw = false
     private var scrolledSinceCapture = 0
+    private var transitionStartedAt = 0L
+    private val rowMotions = mutableMapOf<View, ObjectAnimator>()
+    private var checkedFocusRow: View? = null
+    private var checkedFocusHeight = -1
+    private val focusDuration get() = resources.getInteger(R.integer.item_scale_anim_duration).toLong()
+    private val ensureExpandedRowVisible = Runnable {
+        val row = focusedChild
+        if (hasFocus() && row?.findViewById<View>(R.id.list) is com.amazon.tv.leanbacklauncher.notifications.NotificationRowView) {
+            // Use final layout bounds, not the temporary visual translation during focus animation.
+            val overflow = when {
+                row.bottom > height - paddingBottom -> row.bottom - (height - paddingBottom)
+                row.top < paddingTop -> row.top - paddingTop
+                else -> 0
+            }
+            if (overflow != 0) {
+                stopScroll()
+                smoothScrollBy(0, overflow)
+            }
+        }
+    }
     private val transitionDraw = object : ViewTreeObserver.OnPreDrawListener {
         override fun onPreDraw(): Boolean {
             viewTreeObserver.removeOnPreDrawListener(this)
@@ -32,8 +54,16 @@ class HomeRowsGridView @JvmOverloads constructor(
                     val offset = oldTop - scrolledSinceCapture - row.top
                     if (kotlin.math.abs(offset) > 0.5f) {
                         row.translationY = offset
-                        row.animate().translationY(0f).setDuration(200L)
-                            .setInterpolator(DecelerateInterpolator()).start()
+                        rowMotions[row]?.cancel()
+                        val motion = ObjectAnimator.ofFloat(row, View.TRANSLATION_Y, offset, 0f).apply {
+                            duration = focusDuration
+                            interpolator = AccelerateDecelerateInterpolator()
+                        }
+                        rowMotions[row] = motion
+                        motion.start()
+                        // Focus/text animation began at the key event, before this layout pass.
+                        motion.currentPlayTime = (SystemClock.uptimeMillis() - transitionStartedAt)
+                            .coerceIn(0L, focusDuration)
                     }
                 }
             }
@@ -44,8 +74,8 @@ class HomeRowsGridView @JvmOverloads constructor(
     init {
         if (modernHome) {
             setSmoothScrollByBehavior(object : androidx.leanback.widget.BaseGridView.SmoothScrollByBehavior {
-                override fun configSmoothScrollByDuration(dx: Int, dy: Int): Int = 220
-                override fun configSmoothScrollByInterpolator(dx: Int, dy: Int) = DecelerateInterpolator()
+                override fun configSmoothScrollByDuration(dx: Int, dy: Int): Int = focusDuration.toInt()
+                override fun configSmoothScrollByInterpolator(dx: Int, dy: Int) = AccelerateDecelerateInterpolator()
             })
         }
     }
@@ -65,6 +95,8 @@ class HomeRowsGridView @JvmOverloads constructor(
     }
 
     private fun clearRowMotion() {
+        rowMotions.values.forEach { it.cancel() }
+        rowMotions.clear()
         for (i in 0 until childCount) {
             getChildAt(i).let { row ->
                 row.animate().cancel()
@@ -74,6 +106,7 @@ class HomeRowsGridView @JvmOverloads constructor(
     }
 
     private fun capturePositions() {
+        transitionStartedAt = SystemClock.uptimeMillis()
         previousTops = (0 until childCount).associate { index ->
             val row = getChildAt(index)
             row to (row.top + row.translationY)
@@ -92,12 +125,28 @@ class HomeRowsGridView @JvmOverloads constructor(
         }
     }
 
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (modernHome && hasFocus()) {
+            val row = focusedChild
+            if (row !== checkedFocusRow || row?.height != checkedFocusHeight) {
+                checkedFocusRow = row
+                checkedFocusHeight = row?.height ?: -1
+                removeCallbacks(ensureExpandedRowVisible)
+                postOnAnimation(ensureExpandedRowVisible)
+            }
+        }
+    }
+
     override fun onScrolled(dx: Int, dy: Int) {
         if (previousTops != null) scrolledSinceCapture += dy
         super.onScrolled(dx, dy)
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(ensureExpandedRowVisible)
+        checkedFocusRow = null
+        checkedFocusHeight = -1
         if (pendingDraw) viewTreeObserver.removeOnPreDrawListener(transitionDraw)
         pendingDraw = false
         previousTops = null
