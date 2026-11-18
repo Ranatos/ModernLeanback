@@ -30,7 +30,10 @@ internal class UserAppsAdapter(private val context: Context) :
             .distinctBy { it.activityInfo.packageName }
         val collator = Collator.getInstance()
         return activities.map { info ->
-            LaunchPoint(context, packages, info).apply { iconDrawable = info.loadIcon(packages) }
+            LaunchPoint(context, packages, info).apply {
+                iconDrawable = info.loadIcon(packages)
+                loadRoundIcon(packages)
+            }
         }.sortedWith { left, right -> collator.compare(left.title.orEmpty(), right.title.orEmpty()) }
     }
 

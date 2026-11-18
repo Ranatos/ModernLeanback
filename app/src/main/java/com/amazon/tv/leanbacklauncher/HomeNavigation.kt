@@ -1,5 +1,6 @@
 package com.amazon.tv.leanbacklauncher
 
+import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import com.amazon.tv.leanbacklauncher.apps.UserAppsAdapter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -29,6 +31,7 @@ internal class HomeNavigation(
     private val appsAdapter = UserAppsAdapter(activity)
     private var loadJob: Job? = null
     private var homeFocus: View? = null
+    private var appMessage = R.string.home_apps_loading
     var showingApps = false
         private set
 
@@ -60,23 +63,34 @@ internal class HomeNavigation(
             if (right - left != oldRight - oldLeft) updateColumns()
         }
         appsGrid.nextFocusUpId = R.id.home_apps_button
+        refreshApps()
     }
 
     fun refreshApps() {
-        if (!showingApps) return
-        loadJob?.cancel()
+        if (loadJob?.isActive == true) return
         loadJob = activity.lifecycleScope.launch {
-            val apps = withContext(Dispatchers.IO) { appsAdapter.loadApps() }
-            if (!showingApps) return@launch
-            appsAdapter.submit(apps)
-            emptyMessage.visibility = if (apps.isEmpty()) View.VISIBLE else View.GONE
+            try {
+                val apps = withContext(Dispatchers.IO) { appsAdapter.loadApps() }
+                appsAdapter.submit(apps)
+                appMessage = R.string.home_no_user_apps
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("HomeNavigation", "Unable to load user apps", error)
+                appMessage = R.string.home_apps_load_failed
+            }
+            updateAppMessage()
         }
+    }
+
+    private fun updateAppMessage() {
+        emptyMessage.setText(appMessage)
+        emptyMessage.visibility = if (showingApps && appsAdapter.itemCount == 0) View.VISIBLE else View.GONE
     }
 
     fun showHome(restoreFocus: Boolean): Boolean {
         if (!showingApps) return false
         showingApps = false
-        loadJob?.cancel()
         emptyMessage.visibility = View.GONE
         transitionTo(home, appsGrid)
         homeButton.isActivated = true
@@ -93,6 +107,7 @@ internal class HomeNavigation(
             homeButton.isActivated = false
             appsButton.isActivated = true
             updateColumns()
+            updateAppMessage()
             refreshApps()
         }
         appsButton.requestFocus()
@@ -105,20 +120,29 @@ internal class HomeNavigation(
         incoming.visibility = View.VISIBLE
         incoming.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         outgoing.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-        if (!wasVisible) incoming.alpha = 0f
+        val direction = (if (showingApps) 1f else -1f) *
+            (if (header.layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f)
+        val distance = maxOf(incoming.width, outgoing.width).toFloat()
+        if (!wasVisible) {
+            incoming.alpha = 0.5f
+            incoming.translationX = direction * distance
+        }
 
         incoming.animate()
+            .translationX(0f)
             .alpha(1f)
-            .setDuration(180L)
+            .setDuration(240L)
             .setInterpolator(DecelerateInterpolator())
             .start()
         outgoing.animate()
+            .translationX(-direction * distance)
             .alpha(0f)
-            .setDuration(180L)
+            .setDuration(240L)
             .setInterpolator(DecelerateInterpolator())
             .withEndAction {
                 outgoing.visibility = View.INVISIBLE
                 outgoing.alpha = 1f
+                outgoing.translationX = 0f
             }
             .start()
     }

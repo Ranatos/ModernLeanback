@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="home_apps_loading">Loading apps…</string>
+    <string name="home_apps_load_failed">Unable to load apps</string>
     <string name="home_wifi_signal">Wi-Fi signal %1$d of %2$d. Open network settings</string>
     <string name="home_wifi_disconnected">Wi-Fi disconnected. Open network settings</string>
     <string name="home_wifi_disabled">Wi-Fi off. Open network settings</string>
