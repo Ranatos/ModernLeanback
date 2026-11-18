@@ -8,10 +8,11 @@ import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
-import android.os.Process
+import android.os.Looper
 import android.provider.Settings
-import android.text.TextUtils
+import android.service.notification.NotificationListenerService
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.amazon.tv.leanbacklauncher.BuildConfig
@@ -19,10 +20,35 @@ import com.amazon.tv.leanbacklauncher.MainActivity
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.recommendations.NotificationsServiceV4
 import com.amazon.tv.leanbacklauncher.util.Util
-import java.util.*
 
 class NotificationListenerMonitor : Service() {
     private var mReconnectAttempts = 0
+    private val reconnectHandler = Handler(Looper.getMainLooper())
+    private var monitoring = false
+    private val reconnect = object : Runnable {
+        override fun run() {
+            if (NotificationsServiceV4.isListenerConnected ||
+                mReconnectAttempts >= MAXIMUM_RECONNECT_ATTEMPTS
+            ) {
+                stopSelf()
+                return
+            }
+            ensureNotificationPermissions(applicationContext)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && mReconnectAttempts % 2 == 0) {
+                    NotificationListenerService.requestRebind(
+                        ComponentName(this@NotificationListenerMonitor, NotificationsServiceV4::class.java)
+                    )
+                } else {
+                    toggleNotificationListenerService()
+                }
+            } catch (error: SecurityException) {
+                Log.w(TAG, "Unable to reconnect notification listener", error)
+            }
+            mReconnectAttempts++
+            reconnectHandler.postDelayed(this, 5_000)
+        }
+    }
 
     companion object {
         private val TAG =
@@ -33,58 +59,13 @@ class NotificationListenerMonitor : Service() {
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "Notification listener monitor created.")
-        if (!listenerIsRunning()) {
-            ensureNotificationPermissions(applicationContext)
-            toggleNotificationListenerService()
-            val timer = arrayOf(Timer())
-            timer[0].schedule(object : TimerTask() {
-                override fun run() {
-                    if (!listenerIsRunning() && mReconnectAttempts < MAXIMUM_RECONNECT_ATTEMPTS) {
-                        ensureNotificationPermissions(applicationContext)
-                        toggleNotificationListenerService()
-                        mReconnectAttempts++
-                    } else {
-                        Log.d(TAG, "Shutdown notification listener monitor.")
-                        timer[0].cancel()
-                    }
-                }
-            }, 5000, 5000)
-        }
     }
 
-    private fun listenerIsRunning(): Boolean {
-        val notificationListenerComp = ComponentName(this, NotificationsServiceV4::class.java)
-        Log.v(
-            TAG,
-            "Ensuring the notification listener is running: ${notificationListenerComp.className}"
-        )
-        var running = false
-        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
-        val services = manager.getRunningServices(Int.MAX_VALUE)
-        if (services == null) {
-            Log.w(TAG, "No running services found. Aborting listener monitoring.")
-            return false
-        }
-        for (service in services) {
-            if (notificationListenerComp == service.service) {
-                Log.w(
-                    TAG,
-                    "Ensuring notification listener { PID: " + service.pid + " | currentPID: " + Process.myPid() + " | clientPackage: " + service.clientPackage + " | clientCount: " + service.clientCount
-                            + " | clientLabel: " + if (service.clientLabel == 0) "0" else "(" + resources.getString(
-                        service.clientLabel
-                    ) + ")}"
-                )
-                if (service.pid == Process.myPid()) {
-                    running = true
-                }
-            }
-        }
-        if (running) {
-            Log.d(TAG, "Notification listener is running!")
-            return true
-        }
-        Log.d(TAG, "Notification listener not running... Attempting to start.")
-        return false
+    override fun onDestroy() {
+        reconnectHandler.removeCallbacks(reconnect)
+        monitoring = false
+        stopForeground(true)
+        super.onDestroy()
     }
 
     private fun toggleNotificationListenerService() {
@@ -112,35 +93,15 @@ class NotificationListenerMonitor : Service() {
             ) != PackageManager.PERMISSION_DENIED
         ) {
             Log.d(TAG, "$permission GRANTED")
-            var listeners =
-                Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-            val component =
-                ComponentName(context, NotificationsServiceV4::class.java).flattenToShortString()
-            val list: Array<String?> = listeners?.split("\\s*:\\s*")?.toTypedArray()
-                ?: arrayOfNulls(0)
-            var enabled = false
-            for (cmp in list) {
-                if (TextUtils.equals(cmp, component)) {
-                    enabled = true
-                    break
-                }
+            val current = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+            val listeners = current.orEmpty().split(':')
+                .mapNotNull { ComponentName.unflattenFromString(it.trim()) }
+                .toMutableSet()
+            listeners.add(ComponentName(context, NotificationsServiceV4::class.java))
+            val normalized = listeners.joinToString(":") { it.flattenToString() }
+            if (current != normalized) {
+                Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", normalized)
             }
-            if (!enabled) {
-                listeners = if (listeners == null || listeners.isEmpty()) {
-                    component
-                } else {
-                    "$listeners:$component"
-                }
-                Log.d(TAG, "Add to enabled_notification_listeners")
-            } else {
-                Log.d(TAG, "Already added to enabled_notification_listeners")
-            }
-            // register notification listener
-            Settings.Secure.putString(
-                context.contentResolver,
-                "enabled_notification_listeners",
-                listeners
-            )
         } else {
             Log.d(TAG, "$permission DENIED")
         }
@@ -151,6 +112,15 @@ class NotificationListenerMonitor : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (NotificationsServiceV4.isListenerConnected) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (!monitoring) {
+            monitoring = true
+            mReconnectAttempts = 0
+            reconnectHandler.post(reconnect)
+        }
         val channelId = NotificationsServiceV4::class.qualifiedName.toString()
         val channelName = "LeanbackOnFire"
         val notificationId = 1111
@@ -197,6 +167,6 @@ class NotificationListenerMonitor : Service() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(notificationId, builder.build())
         startForeground(notificationId, builder.build())
-        return START_STICKY
+        return START_NOT_STICKY
     }
 }

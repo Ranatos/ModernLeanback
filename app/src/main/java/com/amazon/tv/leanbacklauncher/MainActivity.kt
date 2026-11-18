@@ -538,10 +538,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         loaderManager.initLoader(0, null, mSearchIconCallbacks)
         loaderManager.initLoader(1, null, mSearchSuggestionsCallbacks)
 
-        // start notification listener monitor
-        if (RowPreferences.areRecommendationsEnabled(this) && LauncherApp.inForeground)
-            startService(Intent(this, NotificationListenerMonitor::class.java))
-
         // fix int options migrate
         RowPreferences.fixRowPrefs()
 
@@ -974,6 +970,9 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
         super.onResume()
 
+        if (RowPreferences.areRecommendationsEnabled(this)) {
+            startService(Intent(this, NotificationListenerMonitor::class.java))
+        }
         initializeWeather()
         homeNavigation?.refreshApps()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {

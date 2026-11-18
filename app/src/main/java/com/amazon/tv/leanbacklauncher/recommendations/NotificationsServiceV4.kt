@@ -23,6 +23,12 @@ class NotificationsServiceV4 :
     private val launcherRecommendations by lazy { LauncherRecommendations(this) }
     private var playbackUpdates: Job? = null
 
+    companion object {
+        @Volatile
+        var isListenerConnected = false
+            private set
+    }
+
     interface NotificationServiceDelegate {
         fun onFetchExistingNotifications(statusBarNotificationArr: Array<StatusBarNotification>?)
         fun onNotificationPosted(statusBarNotification: StatusBarNotification?)
@@ -31,6 +37,7 @@ class NotificationsServiceV4 :
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        isListenerConnected = true
         if (BuildConfig.DEBUG) Log.d(TAG, "onListenerConnected()")
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             playbackUpdates?.cancel()
@@ -44,12 +51,14 @@ class NotificationsServiceV4 :
     }
 
     override fun onListenerDisconnected() {
+        isListenerConnected = false
         playbackUpdates?.cancel()
         launcherRecommendations.clearNowPlaying()
         super.onListenerDisconnected()
     }
 
     override fun onDestroy() {
+        isListenerConnected = false
         scope.cancel()
         launcherRecommendations.clearNowPlaying()
         super.onDestroy()
