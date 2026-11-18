@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="row_continue_title">Weiterschauen</string>
+    <string name="row_continue_description">Angefangene Titel, laufende Wiedergabe und App-Quellen</string>
+    <string name="row_for_you_description">Vorschläge und beworbene Empfehlungen der Apps</string>
+    <string name="recommendation_row_enabled">Diese Zeile anzeigen</string>
+
     <string name="home_apps_loading">Apps werden geladen…</string>
     <string name="home_apps_load_failed">Apps konnten nicht geladen werden</string>
     <string name="home_wifi_signal">WLAN-Empfang %1$d von %2$d. Netzwerkeinstellungen öffnen</string>

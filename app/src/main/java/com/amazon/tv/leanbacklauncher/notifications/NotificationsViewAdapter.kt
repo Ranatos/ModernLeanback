@@ -210,6 +210,7 @@ abstract class NotificationsViewAdapter<VH : RecyclerView.ViewHolder?> internal 
 
     fun setNotificationRowViewFlipper(homeScreenMessaging: HomeScreenMessaging) {
         mHomeScreenMessaging = Preconditions.checkNotNull(homeScreenMessaging)
+        updateRowVisibility()
     }
 
     private fun updateRowVisibility() {

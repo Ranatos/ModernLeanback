@@ -349,7 +349,12 @@ public class NotificationsAdapter extends NotificationsServiceAdapter<Notificati
     }
 
     public NotificationsAdapter(Context context) {
+        this(context, false);
+    }
+
+    public NotificationsAdapter(Context context, boolean forYou) {
         super(context, 150, 500);
+        setForYouRow(forYou);
         // this.mNowPlayCardListener = new NowPlayCardListener(context);
         this.mImpressionDelay = context.getResources().getInteger(R.integer.impression_delay);
         this.mInflater = (LayoutInflater) this.mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE);

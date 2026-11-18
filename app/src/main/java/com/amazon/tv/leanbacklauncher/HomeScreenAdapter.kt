@@ -34,6 +34,7 @@ import com.amazon.tv.leanbacklauncher.HomeScrollManager.HomeScrollFractionListen
 import com.amazon.tv.leanbacklauncher.apps.*
 import com.amazon.tv.leanbacklauncher.apps.AppsManager.Companion.getInstance
 import com.amazon.tv.leanbacklauncher.apps.ConnectivityListener.Companion.readConnectivity
+import com.amazon.tv.leanbacklauncher.integrations.RecommendationRows
 import com.amazon.tv.leanbacklauncher.inputs.InputsAdapter
 import com.amazon.tv.leanbacklauncher.notifications.*
 import com.amazon.tv.leanbacklauncher.util.Preconditions
@@ -68,6 +69,12 @@ class HomeScreenAdapter(
     private val mPartnerAdapter: PartnerAdapter?
     private var mReceiver: BroadcastReceiver? = null
     val recommendationsAdapter: NotificationsAdapter? = notificationsAdapter
+    val forYouAdapter: NotificationsAdapter? = if (modernHome && RecommendationRows.enabled(context, true))
+        NotificationsAdapter(context, true) else null
+    private val recommendationAdapters = listOfNotNull(
+        recommendationsAdapter?.takeIf { !modernHome || RecommendationRows.enabled(context, false) },
+        forYouAdapter,
+    )
     private val mScrollManager: HomeScrollManager = Preconditions.checkNotNull(scrollMgr)
     private var mSearch: SearchOrbView? = null
     private val mSettingsAdapter: SettingsAdapter
@@ -169,15 +176,22 @@ class HomeScreenAdapter(
                 false
             )
         }
-        if (areRecommendationsEnabled(mMainActivity)) {
+        if (if (modernHome) RecommendationRows.enabled(mMainActivity, false)
+            else areRecommendationsEnabled(mMainActivity)) {
             buildRow(
                 RowType.NOTIFICATIONS,
                 position++,
-                null,
+                res.getString(R.string.row_continue_title),
                 null,
                 null,
                 R.dimen.home_scroll_size_notifications,
                 false
+            )
+        }
+        if (forYouAdapter != null) {
+            buildRow(
+                RowType.FOR_YOU, position++, res.getString(R.string.modern_home_recommendations),
+                null, null, R.dimen.home_scroll_size_notifications, false
             )
         }
         if (areFavoritesEnabled(mMainActivity)) {
@@ -279,7 +293,7 @@ class HomeScreenAdapter(
     private fun addRowEntry(row: HomeScreenRow) {
         mAllRowsList.add(row)
         row.setChangeListener(this)
-        if (row.type !== RowType.NOTIFICATIONS && row.type !== RowType.ACTUAL_NOTIFICATIONS && row.type !== RowType.SEARCH) {
+        if (row.type !== RowType.NOTIFICATIONS && row.type !== RowType.FOR_YOU && row.type !== RowType.ACTUAL_NOTIFICATIONS && row.type !== RowType.SEARCH) {
             mAppsManager?.addAppRow(row)
         }
         if (row.isVisible) {
@@ -364,12 +378,15 @@ class HomeScreenAdapter(
                         }
                     }
                 }
-                RowType.NOTIFICATIONS -> {
+                RowType.NOTIFICATIONS, RowType.FOR_YOU -> {
                     view = mInflater.inflate(R.layout.home_notification_row, parent, false)
                     val notifList: NotificationRowView? = view.findViewById(R.id.list)
                     if (modernHome) {
                         view.layoutParams.height = view.resources.getDimensionPixelSize(R.dimen.home_media_row_height)
-                        view.findViewById<View>(R.id.home_media_heading).visibility = View.VISIBLE
+                        view.findViewById<TextView>(R.id.home_media_heading).apply {
+                            visibility = View.VISIBLE
+                            text = row.title
+                        }
                         notifList?.let {
                             val spacing = it.resources.getDimensionPixelSize(R.dimen.home_media_row_top)
                             it.setPaddingRelative(it.paddingStart, spacing, it.paddingEnd, it.paddingBottom)
@@ -414,10 +431,16 @@ class HomeScreenAdapter(
         holder.itemView.isActivated = position == mActiveItemIndex
     }
 
+    fun getRecommendationRowIndex(): Int {
+        val continuing = getRowIndex(RowType.NOTIFICATIONS.code)
+        return if (continuing >= 0) continuing else getRowIndex(RowType.FOR_YOU.code)
+    }
+
     fun focusFirstRecommendation(grid: BaseGridView) {
-        val recommendations = getRowIndex(RowType.NOTIFICATIONS.code)
-        val index = if (recommendations >= 0 && (recommendationsAdapter?.itemCount ?: 0) > 0)
-            recommendations else firstAppRow()
+        val index = listOf(RowType.NOTIFICATIONS, RowType.FOR_YOU).firstNotNullOfOrNull { type ->
+            val rowIndex = getRowIndex(type.code)
+            rowIndex.takeIf { it >= 0 && (mVisRowsList[it].adapter?.itemCount ?: 0) > 0 }
+        } ?: firstAppRow()
         focusHomeRow(grid, index)
     }
 
@@ -478,7 +501,7 @@ class HomeScreenAdapter(
     ) {
         list.setHasFixedSize(true)
         list.adapter = adapter
-        mHomeScreenMessaging = homeScreenMessaging
+        if (adapter === recommendationsAdapter) mHomeScreenMessaging = homeScreenMessaging
         list.setItemSpacing(mMainActivity.resources.getDimensionPixelOffset(R.dimen.inter_card_spacing))
         val filter = IntentFilter()
         filter.addAction("android.intent.action.USER_PRESENT")
@@ -632,6 +655,7 @@ class HomeScreenAdapter(
         val enabledCategories = getEnabledCategories(mMainActivity)
         return when (type) {
             RowType.NOTIFICATIONS -> recommendationsAdapter
+            RowType.FOR_YOU -> forYouAdapter
             RowType.ACTUAL_NOTIFICATIONS -> mNotificationsAdapter
             RowType.PARTNER -> mPartnerAdapter
             RowType.FAVORITES -> FavoritesAdapter(mMainActivity, null)
@@ -687,31 +711,31 @@ class HomeScreenAdapter(
     }
 
     fun onReconnectToRecommendationsService() {
-        recommendationsAdapter?.reregisterListener()
+        recommendationAdapters.forEach { it.reregisterListener() }
     }
 
     fun onInitUi() {
-        recommendationsAdapter?.onInitUi()
+        recommendationAdapters.forEach { it.onInitUi() }
         mPartnerAdapter?.onInitUi()
     }
 
     fun onUiVisible() {
-        recommendationsAdapter?.onUiVisible()
+        recommendationAdapters.forEach { it.onUiVisible() }
         mPartnerAdapter?.onUiVisible()
     }
 
     fun onUiInvisible() {
-        recommendationsAdapter?.onUiInvisible()
+        recommendationAdapters.forEach { it.onUiInvisible() }
         mPartnerAdapter?.onUiInvisible()
     }
 
     fun onStopUi() {
-        recommendationsAdapter?.onStopUi()
+        recommendationAdapters.forEach { it.onStopUi() }
         mPartnerAdapter?.onStopUi()
     }
 
     val isUiVisible: Boolean
-        get() = recommendationsAdapter!!.isUiVisible
+        get() = recommendationAdapters.any { it.isUiVisible }
 
     override fun onViewDetachedFromWindow(holder: HomeViewHolder) {
         super.onViewDetachedFromWindow(holder)

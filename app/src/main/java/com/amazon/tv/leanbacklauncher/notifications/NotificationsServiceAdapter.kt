@@ -11,7 +11,7 @@ import android.util.Log
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
-import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
+import com.amazon.tv.leanbacklauncher.integrations.RecommendationRows
 import com.amazon.tv.leanbacklauncher.notifications.NotificationUtils.equals
 import com.amazon.tv.leanbacklauncher.recommendations.SwitchingRecommendationsClient
 import com.amazon.tv.leanbacklauncher.trace.AppTrace
@@ -37,8 +37,9 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
     private val mRecommendationClient: SwitchingRecommendationsClient
     private val preferences = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == NetflixRecommendations.RESUME_ONLY) onRecommendationsUpdate(immediate = true)
+        if (key?.startsWith(RecommendationRows.PREFIX) == true) onRecommendationsUpdate(immediate = true)
     }
+    var forYouRow: Boolean = false
     private val newestFirst = compareByDescending<TvRecommendation?> { it?.let(::isNowPlaying) == true }
         .thenByDescending { it?.postTime ?: Long.MIN_VALUE }
         .thenBy { it?.key }
@@ -330,11 +331,9 @@ abstract class NotificationsServiceAdapter<VH : RecyclerView.ViewHolder?>(
 
     override fun visibleRecommendations(): List<TvRecommendation?> {
         val recommendations = super.visibleRecommendations()
-        if (isPartnerClient || !preferences.getBoolean(NetflixRecommendations.RESUME_ONLY, true)) {
-            return recommendations
-        }
+        if (isPartnerClient) return recommendations
         return recommendations.filter { rec ->
-            rec?.packageName != NetflixRecommendations.PACKAGE || NetflixRecommendations.isResumeTitle(rec.title)
+            rec != null && RecommendationRows.accepts(mContext, rec, forYouRow)
         }
     }
 

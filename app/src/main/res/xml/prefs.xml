@@ -18,9 +18,17 @@
 
         <Preference
             android:key="rec_sources"
-            android:summary="@string/recommendation_blacklist_content_description"
-            android:title="@string/recommendation_blacklist_action_title"
+            android:summary="@string/row_continue_description"
+            android:title="@string/row_continue_title"
             app:fragment="com.amazon.tv.leanbacklauncher.settings.RecommendationsPreferenceFragment" />
+
+        <Preference
+            android:key="rec_for_you_sources"
+            android:summary="@string/row_for_you_description"
+            android:title="@string/modern_home_recommendations"
+            app:fragment="com.amazon.tv.leanbacklauncher.settings.RecommendationsPreferenceFragment">
+            <extra android:name="for_you" android:value="true" />
+        </Preference>
 
         <Preference
             android:key="weather"

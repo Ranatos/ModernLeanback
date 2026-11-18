@@ -223,7 +223,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     // Inner classes for better organization
-    private inner class NotificationListenerImpl : NotificationRowListener {
+    private inner class NotificationListenerImpl(private val resetToFirst: Boolean = true) : NotificationRowListener {
         private var mHandler: Handler? = null
         private val mSelectFirstRecommendationRunnable = Runnable {
             mNotificationsView?.takeIf { (it.adapter?.itemCount ?: 0) > 0 }
@@ -235,7 +235,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
 
         override fun onSelectedRecommendationChanged(position: Int) {
-            if (mKeepUiReset && mAccessibilityManager?.isEnabled != true && position > FIRST_POSITION) {
+            if (resetToFirst && mKeepUiReset && mAccessibilityManager?.isEnabled != true && position > FIRST_POSITION) {
                 mHandler = mHandler ?: Handler()
                 mHandler?.post(mSelectFirstRecommendationRunnable)
             }
@@ -430,13 +430,14 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             setItemViewCacheSize(homeAdapter!!.itemCount)
             adapter = homeAdapter
 
-            val notifIndex = homeAdapter?.getRowIndex(1) // RowType.NOTIFICATIONS
+            val notifIndex = homeAdapter?.getRecommendationRowIndex() // RowType.NOTIFICATIONS
             if (notifIndex != null && notifIndex != -1) {
                 selectedPosition = notifIndex
             }
             val rAdapter = homeAdapter?.recommendationsAdapter?.apply {
                 addIdleListener(this)
             }
+            homeAdapter?.forYouAdapter?.let(::addIdleListener)
             setAnimateChildLayout(false)
             setOnChildViewHolderSelectedListener(object : OnChildViewHolderSelectedListener() {
                 override fun onChildViewHolderSelected(
@@ -464,6 +465,18 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                                 })
                             }
                             addWidget(false)
+                        }
+
+                        11 -> {
+                            val screen = child.findViewById<HomeScreenView>(R.id.home_screen_messaging)
+                            homeAdapter?.forYouAdapter?.setNotificationRowViewFlipper(screen.homeScreenMessaging)
+                            screen.notificationRow.setListener(NotificationListenerImpl(resetToFirst = false))
+                            screen.homeScreenMessaging.setListener { state ->
+                                if (state == 0 && mDelayFirstRecommendationsVisible) {
+                                    mDelayFirstRecommendationsVisible = false
+                                    mHandler.sendEmptyMessageDelayed(5, 1500)
+                                }
+                            }
                         }
 
                         1, 2 -> {
@@ -713,6 +726,11 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         weatherView.visibility = View.VISIBLE
     }
 
+    private fun refreshRecommendationBackground() {
+        val focusedRow = mListView?.focusedChild?.findViewById<View>(R.id.list) as? NotificationRowView
+        (focusedRow ?: mNotificationsView)?.refreshSelectedBackground()
+    }
+
     private fun setShyMode(shy: Boolean, changeWallpaper: Boolean): Boolean {
         var changed = false
         if (mShyMode != shy) {
@@ -730,9 +748,9 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
         if (changeWallpaper && wallpaperView?.shynessMode != shy) {
             wallpaperView?.shynessMode = mShyMode
-            if (mShyMode && mNotificationsView != null) {
+            if (mShyMode) {
                 //if (BuildConfig.DEBUG) Log.d(TAG, "setShyMode(shy:$shy,changeWallpaper:$changeWallpaper) refreshSelectedBackground() [mShyMode=$mShyMode]")
-                mNotificationsView?.refreshSelectedBackground()
+                refreshRecommendationBackground()
             }
         }
         return changed
@@ -863,7 +881,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             setEditMode(editMode = false, useAnimation = smooth)
         }
         val currIndex = mListView!!.selectedPosition
-        var notifIndex = homeAdapter!!.getRowIndex(1) // 1 - Recommendations row
+        var notifIndex = homeAdapter!!.getRecommendationRowIndex() // 1 - Recommendations row
         mListView?.adapter?.let {
             notifIndex = (it.itemCount - 1).coerceAtMost(notifIndex)
         }
@@ -996,7 +1014,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             wallpaperView?.resetBackground()
         }
         if (mShyMode) {
-            mNotificationsView?.refreshSelectedBackground()
+            refreshRecommendationBackground()
         }
         if (!mHandler.hasMessages(6)) {
             mHandler.sendEmptyMessage(6)
@@ -1153,7 +1171,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                     //if (BuildConfig.DEBUG) Log.d(TAG, "select search row and requestFocus()")
                 }
             }
-        } else if (state == 0 && mListView!!.selectedPosition <= homeAdapter!!.getRowIndex(1) && mNotificationsView!!.isNotEmpty()) {
+        } else if (state == 0 && mListView!!.selectedPosition <= homeAdapter!!.getRecommendationRowIndex() && mNotificationsView!!.isNotEmpty()) {
             // focus on Recomendations
             mNotificationsView?.selectedPosition = 0
             mNotificationsView?.getChildAt(0)?.requestFocus()

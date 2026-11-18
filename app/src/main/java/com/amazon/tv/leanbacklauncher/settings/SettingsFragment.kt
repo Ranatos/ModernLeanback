@@ -39,7 +39,7 @@ import com.amazon.tv.leanbacklauncher.apps.AppsManager
 import com.amazon.tv.leanbacklauncher.integrations.Jellyfin
 import com.amazon.tv.leanbacklauncher.integrations.JellyfinSettingsActivity
 import com.amazon.tv.leanbacklauncher.integrations.LauncherRecommendations
-import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
+import com.amazon.tv.leanbacklauncher.integrations.RecommendationRows
 import com.amazon.tv.leanbacklauncher.integrations.OpenMeteo
 import com.amazon.tv.leanbacklauncher.util.Permission
 import com.amazon.tv.leanbacklauncher.util.ProductSans
@@ -334,6 +334,8 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
     RecommendationsPreferenceManager.LoadRecommendationPackagesCallback {
     private var mPreferenceManager: RecommendationsPreferenceManager? = null
     private val appSources = mutableListOf<Preference>()
+    private val forYou: Boolean
+        get() = arguments?.getBoolean(RecommendationRows.FOR_YOU_ARGUMENT, false) == true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -348,8 +350,19 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val context = preferenceManager.context
         val screen = preferenceManager.createPreferenceScreen(context)
-        screen.title = getString(R.string.recommendation_blacklist_action_title)
+        screen.title = getString(if (forYou) R.string.modern_home_recommendations else R.string.row_continue_title)
         screen.addPreference(SwitchPreference(context).apply {
+            key = RecommendationRows.enabledKey(forYou)
+            setTitle(R.string.recommendation_row_enabled)
+            isPersistent = false
+            isChecked = RecommendationRows.enabled(context, forYou)
+            setOnPreferenceChangeListener { _, value ->
+                RecommendationRows.setEnabled(context, forYou, value as Boolean)
+                SettingsFragment.needRestartHome = true
+                true
+            }
+        })
+        if (!forYou) screen.addPreference(SwitchPreference(context).apply {
             key = "now_playing_setting"
             setTitle(R.string.rec_now_playing)
             setSummary(R.string.rec_now_playing_summary)
@@ -369,30 +382,37 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         appSources.forEach(screen::removePreference)
         appSources.clear()
         val context = preferenceManager.context
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         for (source in info.orEmpty()) {
             val pkg = source.packageName ?: continue
-            val preference = when (pkg) {
-                Jellyfin.PACKAGE -> ConfigurableRecommendationPreference(context, ::openJellyfinSettings)
-                NetflixRecommendations.PACKAGE -> ConfigurableRecommendationPreference(context) {
-                    chooseNetflixMode(source.appTitle)
-                }
-                else -> CheckBoxPreference(context)
+            if (forYou && pkg == Jellyfin.PACKAGE) continue
+
+            // Preserve each source's previous state before it can be enabled independently per row.
+            val editor = preferences.edit()
+            for (row in listOf(false, true)) {
+                val key = RecommendationRows.sourceKey(row, pkg)
+                if (!preferences.contains(key)) editor.putBoolean(key, !source.blacklisted)
             }
-            preference.key = pkg
+            editor.apply()
+            val sourceKey = RecommendationRows.sourceKey(forYou, pkg)
+            val preference = if (pkg == Jellyfin.PACKAGE)
+                ConfigurableRecommendationPreference(context, ::openJellyfinSettings)
+                else CheckBoxPreference(context)
+            preference.key = sourceKey
             preference.title = source.appTitle
             preference.icon = source.banner ?: buildBannerFromIcon(source.icon)
             preference.isPersistent = false
-            preference.isChecked = if (pkg == Jellyfin.PACKAGE) Jellyfin.session(context)?.enabled == true
-                else !source.blacklisted
-            if (pkg == NetflixRecommendations.PACKAGE) {
-                preference.setSummary(netflixModeLabel(NetflixRecommendations.resumeOnly(context)))
-            }
+            preference.isChecked = preferences.getBoolean(sourceKey, !source.blacklisted) &&
+                (pkg != Jellyfin.PACKAGE || Jellyfin.session(context)?.enabled == true)
             preference.setOnPreferenceChangeListener { _, value ->
                 val enabled = value as Boolean
-                if (pkg == Jellyfin.PACKAGE) {
-                    changeJellyfinEnabled(enabled)
+                if (pkg == Jellyfin.PACKAGE && !changeJellyfinEnabled(enabled)) {
+                    false
                 } else {
-                    mPreferenceManager?.savePackageBlacklisted(pkg, !enabled)
+                    preferences.edit().putBoolean(sourceKey, enabled).apply()
+                    if (enabled && pkg != Jellyfin.PACKAGE) {
+                        mPreferenceManager?.savePackageBlacklisted(pkg, false)
+                    }
                     true
                 }
             }
@@ -422,24 +442,6 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         Jellyfin.save(context, session.copy(enabled = enabled))
         if (!enabled) LauncherRecommendations.clearJellyfin(context)
         return true
-    }
-
-    private fun netflixModeLabel(resumeOnly: Boolean): Int =
-        if (resumeOnly) R.string.rec_netflix_resume_only else R.string.rec_netflix_all
-
-    private fun chooseNetflixMode(title: CharSequence?) {
-        val context = requireContext()
-        val options: Array<CharSequence> = arrayOf(getText(netflixModeLabel(true)), getText(netflixModeLabel(false)))
-        val selected = if (NetflixRecommendations.resumeOnly(context)) 0 else 1
-        AlertDialog.Builder(context, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(title)
-            .setSingleChoiceItems(options, selected) { dialog, index ->
-                NetflixRecommendations.setResumeOnly(context, index == 0)
-                findPreference<Preference>(NetflixRecommendations.PACKAGE)?.setSummary(netflixModeLabel(index == 0))
-                dialog.dismiss()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
     }
 
     private fun buildBannerFromIcon(icon: Drawable?): Drawable {
@@ -511,7 +513,7 @@ class AppRowsPreferenceFragment : LeanbackPreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         // Load the prefs from an XML resource
         setPreferencesFromResource(R.xml.rows_prefs, rootKey)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Util.isAmazonDev(requireContext())) {
             val ps = findPreference<PreferenceScreen>("rows_prefs")
             ps?.removePreferenceRecursively(getString(R.string.pref_enable_recommendations_row))
         }

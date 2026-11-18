@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="row_continue_title">Continue watching</string>
+    <string name="row_continue_description">Resume titles, current playback and app sources</string>
+    <string name="row_for_you_description">App suggestions and promotional recommendations</string>
+    <string name="recommendation_row_enabled">Show this row</string>
+
     <string name="home_apps_loading">Loading apps…</string>
     <string name="home_apps_load_failed">Unable to load apps</string>
     <string name="home_wifi_signal">Wi-Fi signal %1$d of %2$d. Open network settings</string>
