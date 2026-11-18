@@ -67,7 +67,7 @@
     <dimen name="install_progress_bar_margin_bottom">-2.0dip</dimen>
     <dimen name="install_state_overlay_horz_margin">12.0dip</dimen>
     <dimen name="install_state_overlay_vert_margin">5.0dip</dimen>
-    <dimen name="inter_card_spacing">8.0dip</dimen>
+    <dimen name="inter_card_spacing">11.0dip</dimen>
     <dimen name="lb_action_1_line_height">36.0dip</dimen>
     <dimen name="lb_action_2_lines_height">56.0dip</dimen>
     <dimen name="lb_action_button_corner_radius">2.0dip</dimen>

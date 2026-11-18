@@ -473,6 +473,7 @@ class HomeScreenAdapter(
 
     private fun focusHomeRow(grid: BaseGridView, index: Int) {
         if (index < 0) return
+        (grid as? HomeRowsGridView)?.beginFocusTransition()
         grid.setSelectedPositionSmooth(index, object : ViewHolderTask {
             override fun run(viewHolder: RecyclerView.ViewHolder) {
                 val row = viewHolder.itemView.findViewById<BaseGridView>(R.id.list) ?: return
@@ -586,7 +587,7 @@ class HomeScreenAdapter(
                 R.dimen.home_app_tile_height else R.dimen.banner_height
             val rowHeight = res.getDimensionPixelSize(height) * size / 100
             val userMax: Int
-            group.setScaledWhenUnfocused(true)
+            group.setScaledWhenUnfocused(!modernHome)
 
             // calculate number of rows based on maxApps:
             // always fill a least one full row of maxApps

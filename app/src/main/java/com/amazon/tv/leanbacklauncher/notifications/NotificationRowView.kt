@@ -102,9 +102,12 @@ class NotificationRowView @JvmOverloads constructor(
             child.isSelectedAnimationDelayed = false
         }
         super.requestChildFocus(child, focused)
+        updateLauncherBackground(1)
     }
 
     private fun updateLauncherBackground(type: Int) {
+        // Loading/activating a row does not mean the user has selected a card.
+        if (!hasFocus()) return
         var backgroundUri: String? = null
         var signature: String? = null
         if (visibility == View.VISIBLE || mNotificationListener == null) {
@@ -112,7 +115,7 @@ class NotificationRowView @JvmOverloads constructor(
             if (mNotificationListener != null && (rowActive || type == 1) && adapter != null && adapter!!.itemCount > 0) {
                 val holder = findViewHolderForLayoutPosition(selectedPosition)
                 if (holder != null) {
-                    val child = holder.itemView
+                    val child = (focusedChild as? RecView) ?: holder.itemView
                     if (child is RecView) {
                         backgroundUri = child.wallpaperUri
                         signature = child.signature

@@ -83,7 +83,7 @@ class HomeRowsGridView @JvmOverloads constructor(
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val vertical = event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
         if (modernHome && vertical && event.action == KeyEvent.ACTION_DOWN) {
-            capturePositions()
+            beginFocusTransition()
         }
         val handled = super.dispatchKeyEvent(event)
         if (previousTops != null && !pendingDraw) {
@@ -92,6 +92,16 @@ class HomeRowsGridView @JvmOverloads constructor(
             invalidate()
         }
         return handled
+    }
+
+    fun beginFocusTransition() {
+        if (!modernHome || previousTops != null) return
+        capturePositions()
+        if (!pendingDraw) {
+            pendingDraw = true
+            viewTreeObserver.addOnPreDrawListener(transitionDraw)
+        }
+        invalidate()
     }
 
     private fun clearRowMotion() {
@@ -116,7 +126,8 @@ class HomeRowsGridView @JvmOverloads constructor(
     }
 
     override fun requestChildFocus(child: View?, focused: View?) {
-        if (modernHome && previousTops == null && hasFocus()) capturePositions()
+        // Repeated requests inside the same row must not cancel/restart its in-flight motion.
+        if (modernHome && child !== focusedChild) beginFocusTransition()
         super.requestChildFocus(child, focused)
         if (previousTops != null && !pendingDraw) {
             pendingDraw = true

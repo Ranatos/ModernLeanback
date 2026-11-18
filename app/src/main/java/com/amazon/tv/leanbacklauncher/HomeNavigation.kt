@@ -164,6 +164,7 @@ internal class HomeNavigation(
     }
 
     private fun focusContent() {
+        if (!showingApps) (home as? HomeRowsGridView)?.beginFocusTransition()
         if (showingApps) {
             if (appsAdapter.itemCount == 0) return
             appsGrid.setSelectedPosition(appsGrid.selectedPosition.coerceIn(0, appsAdapter.itemCount - 1), object : ViewHolderTask {

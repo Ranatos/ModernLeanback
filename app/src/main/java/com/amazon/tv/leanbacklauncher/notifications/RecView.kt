@@ -39,6 +39,10 @@ import kotlin.math.roundToInt
 abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     DimmableItem, ParticipatesInLaunchAnimation, ParticipatesInScrollAnimation,
     OnFocusLevelChangeListener {
+    private val artworkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val artworkMatrix = Matrix()
+    private var shaderBitmap: Bitmap? = null
+    private var artworkShader: BitmapShader? = null
     private val artworkPath = Path()
     private val artworkBounds = RectF()
     private var artworkRadius = 0f
@@ -528,18 +532,36 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     public override fun onDraw(canvas: Canvas) {
-        canvas.save()
         artworkBounds.set(0f, 0f, width.toFloat(), mImageHeight.toFloat())
-        artworkPath.reset()
-        artworkPath.addRoundRect(artworkBounds, artworkRadius, artworkRadius, Path.Direction.CW)
-        canvas.clipPath(artworkPath)
-        if (mImage != null) {
-            mImage!!.draw(canvas)
+        val drawable = mImage
+        val bitmap = (drawable as? BitmapDrawable)?.bitmap
+        if (bitmap != null && !bitmap.isRecycled) {
+            if (shaderBitmap !== bitmap) {
+                shaderBitmap = bitmap
+                artworkShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+            }
+            val bounds = drawable.bounds
+            artworkMatrix.setScale(bounds.width().toFloat() / bitmap.width, bounds.height().toFloat() / bitmap.height)
+            artworkMatrix.postTranslate(bounds.left.toFloat(), bounds.top.toFloat())
+            artworkShader?.setLocalMatrix(artworkMatrix)
+            artworkPaint.shader = artworkShader
+            artworkPaint.colorFilter = drawable.colorFilter
+            artworkPaint.alpha = drawable.alpha
+            canvas.drawRoundRect(artworkBounds, artworkRadius, artworkRadius, artworkPaint)
+        } else if (drawable != null) {
+            canvas.save()
+            artworkPath.reset()
+            artworkPath.addRoundRect(artworkBounds, artworkRadius, artworkRadius, Path.Direction.CW)
+            canvas.clipPath(artworkPath)
+            drawable.draw(canvas)
+            canvas.restore()
         } else {
-            sPaint.color = mInfoAreaColor
-            canvas.drawRect(0.0f, 0.0f, width.toFloat(), mImageHeight.toFloat(), sPaint)
+            artworkPaint.shader = null
+            artworkPaint.colorFilter = null
+            artworkPaint.alpha = 255
+            artworkPaint.color = mInfoAreaColor
+            canvas.drawRoundRect(artworkBounds, artworkRadius, artworkRadius, artworkPaint)
         }
-        canvas.restore()
         mBadgeIcon?.takeIf { mFocusLevel > 0f }?.let { badge ->
             badge.alpha = (255 * mFocusLevel).roundToInt()
             canvas.save()
