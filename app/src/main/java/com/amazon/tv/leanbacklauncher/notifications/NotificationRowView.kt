@@ -22,10 +22,7 @@ class NotificationRowView @JvmOverloads constructor(
             val target = (focusedChild as? RecView)?.requiredRowHeight() ?: imageHeight
             if (target != targetContentHeight) {
                 targetContentHeight = target
-                // Lay out final geometry once. RecyclerView animates visual offsets, so its
-                // focus scroller has a stable destination throughout the transition.
-                val home = rootView.findViewById<RecyclerView>(R.id.main_list_view)
-                home?.layoutManager?.requestSimpleAnimationsInNextLayout()
+                // Final geometry is measured once; HomeRowsGridView animates direct jumps.
                 requestLayout()
             }
         }

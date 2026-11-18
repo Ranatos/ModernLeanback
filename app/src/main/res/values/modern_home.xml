@@ -53,6 +53,8 @@
     <dimen name="home_artwork_corner_radius">9dp</dimen>
     <dimen name="home_app_banner_corner_radius">12dp</dimen>
     <dimen name="home_first_row_top">4dp</dimen>
+    <dimen name="home_row_title_size">14sp</dimen>
+    <color name="home_row_title_color">#DADCE0</color>
     <dimen name="home_row_heading_top">12dp</dimen>
     <dimen name="home_media_row_top">8dp</dimen>
     <color name="home_app_label_color">#ECEFF4</color>

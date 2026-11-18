@@ -24,7 +24,7 @@
         android:contentDescription="@null"
         android:visibility="gone" />
 
-    <androidx.leanback.widget.VerticalGridView
+    <com.amazon.tv.leanbacklauncher.HomeRowsGridView
         android:id="@id/main_list_view"
         app:focusOutFront="true"
         android:layout_width="fill_parent"

@@ -30,12 +30,12 @@
             android:layout_width="wrap_content"
             android:layout_height="fill_parent"
             android:layout_gravity="start|center"
-            android:fontFamily="@font/product_sans_medium"
+            android:fontFamily="@font/product_sans_regular"
             android:gravity="start|center"
             android:includeFontPadding="false"
             android:text="@string/category_label_apps"
-            android:textColor="@color/row_label_text_color"
-            android:textSize="@dimen/header_text_size" />
+            android:textColor="@color/home_row_title_color"
+            android:textSize="@dimen/home_row_title_size" />
     </androidx.leanback.widget.NonOverlappingLinearLayout>
 
     <com.amazon.tv.leanbacklauncher.EditableAppsRowView

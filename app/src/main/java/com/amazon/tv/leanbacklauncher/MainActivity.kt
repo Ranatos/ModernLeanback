@@ -514,10 +514,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 }
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    if (Util.isAmazonDev(this@MainActivity) && newState == RecyclerView.SCROLL_STATE_IDLE) {
-                        // Row motion remains visible during scrolling, but must settle with it.
-                        recyclerView.itemAnimator?.endAnimations()
-                    }
                     mScrollManager?.onScrollStateChanged(newState)
                 }
             })
@@ -532,10 +528,8 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 grid.setPaddingRelative(grid.paddingStart,
                     resources.getDimensionPixelSize(R.dimen.home_first_row_top),
                     grid.paddingEnd, grid.paddingBottom)
-                grid.setAnimateChildLayout(true)
-                grid.itemAnimator?.moveDuration = 120L
-                (grid.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)
-                    ?.supportsChangeAnimations = false
+                // HomeRowsGridView handles layout jumps without racing native smooth scrolling.
+                grid.setAnimateChildLayout(false)
                 homeNavigation = HomeNavigation(this, grid)
                 addWidget(false)
             }
