@@ -34,6 +34,7 @@ class EditableAppsRowView @JvmOverloads constructor(
     private var mCurFocused = 0
     private val mEditListeners: ArrayList<OnEditModeChangedListener?>
     private var mEditMode = false
+    override val circularNavigationEnabled: Boolean get() = !mEditMode && !isEditModePending
     var isEditModePending = false
     private var mEditModeView: EditModeView? = null
     private var mLastFocused: Int

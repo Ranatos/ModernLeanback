@@ -3,6 +3,9 @@ package com.amazon.tv.leanbacklauncher
 import android.content.Context
 import android.util.AttributeSet
 import android.view.View
+import android.view.KeyEvent
+import androidx.leanback.widget.ViewHolderTask
+import androidx.recyclerview.widget.RecyclerView
 import android.view.ViewGroup
 import android.view.ViewGroup.OnHierarchyChangeListener
 import androidx.leanback.widget.HorizontalGridView
@@ -23,6 +26,51 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     defStyle: Int = 0
 ) : HorizontalGridView(context, attrs, defStyle), OnHierarchyChangeListener {
     //    private val TAG by lazy { if (BuildConfig.DEBUG) ("[*]" + javaClass.simpleName).take(21) else javaClass.simpleName }
+    protected open val circularNavigationEnabled: Boolean get() = true
+    private var keepAtListStart = true
+    private val restoreListStart = Runnable {
+        if (keepAtListStart && (adapter?.itemCount ?: 0) > 0) selectedPosition = 0
+    }
+
+    private fun keepStartAfterUpdate() {
+        if (keepAtListStart) {
+            removeCallbacks(restoreListStart)
+            post(restoreListStart)
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val horizontal = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT ||
+            event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+        if (event.action == KeyEvent.ACTION_DOWN && horizontal && hasFocus()) {
+            keepAtListStart = false
+            removeCallbacks(restoreListStart)
+            val count = adapter?.itemCount ?: 0
+            val forward = (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) !=
+                (layoutDirection == LAYOUT_DIRECTION_RTL)
+            val target = when {
+                circularNavigationEnabled && aNumRows <= 1 && count > 1 &&
+                    forward && selectedPosition == count - 1 -> 0
+                circularNavigationEnabled && aNumRows <= 1 && count > 1 &&
+                    !forward && selectedPosition == 0 -> count - 1
+                else -> -1
+            }
+            if (target >= 0) {
+                keepAtListStart = target == 0
+                setSelectedPosition(target, object : ViewHolderTask {
+                    override fun run(viewHolder: RecyclerView.ViewHolder) {
+                        if (hasFocus()) viewHolder.itemView.requestFocus()
+                    }
+                })
+                return true
+            }
+            val handled = super.dispatchKeyEvent(event)
+            keepAtListStart = selectedPosition == 0
+            return handled
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     private val mCardElevationSupported: Boolean
     private var mCardSpacing = 0
     private var mChangeObserver: AdapterDataObserver
@@ -42,6 +90,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                 //if (BuildConfig.DEBUG) Log.d(TAG, "onChanged() rowType: $rowType aNumRows: $aNumRows")
                 //this@ActiveItemsRowView.adjustNumRows()
                 this@ActiveItemsRowView.adjustNumRows(rowType)
+                keepStartAfterUpdate()
                 if (adapter is AppsAdapter && adapter.takeItemsHaveBeenSorted()) {
                     this@ActiveItemsRowView.selectedPosition = 0
                     //if (BuildConfig.DEBUG) Log.d(TAG, "onChanged() setSelectedPosition(0)")
@@ -55,6 +104,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                 //if (BuildConfig.DEBUG) Log.d(TAG, "rowType: $rowType onItemRangeInserted(positionStart $positionStart, itemCount $itemCount)")
                 //this@ActiveItemsRowView.adjustNumRows()
                 this@ActiveItemsRowView.adjustNumRows(rowType)
+                keepStartAfterUpdate()
             }
 
             override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) {
@@ -77,6 +127,8 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     }
 
     override fun setAdapter(adapter: Adapter<*>?) {
+        removeCallbacks(restoreListStart)
+        keepAtListStart = true
         getAdapter()?.unregisterAdapterDataObserver(mChangeObserver)
         super.setAdapter(adapter)
         adapter?.registerAdapterDataObserver(mChangeObserver)
