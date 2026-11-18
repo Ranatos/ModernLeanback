@@ -106,7 +106,7 @@ internal class LauncherRecommendations(context: Context) {
             // The account or the switch may have changed during this request.
             if (Jellyfin.session(app) != session || !runnable()) return
             publish(JELLYFIN_TAG, index, title.name,
-                listOfNotNull(app.getString(R.string.jellyfin_resume_cards), title.episode).joinToString(" · "),
+                title.episode.orEmpty(),
                 art, action, title.percent, Jellyfin.PACKAGE, title.lastPlayedAt, backgroundUri)
         }
     }

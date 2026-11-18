@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import com.amazon.tv.leanbacklauncher.PackageResourceCache
+import com.amazon.tv.leanbacklauncher.integrations.Jellyfin
 import com.amazon.tv.tvrecommendations.TvRecommendation
 import com.bumptech.glide.request.target.SizeReadyCallback
 
@@ -25,7 +26,8 @@ class RecCardView internal constructor(context: Context?, private val mResourceC
         get() = if (mRecommendation != null) mRecommendation!!.height else 0
 
     public override fun hasProgress(): Boolean {
-        return mRecommendation != null && mRecommendation!!.hasProgress()
+        val rec = mRecommendation ?: return false
+        return (rec.sourcePackageName ?: rec.packageName) == Jellyfin.PACKAGE && rec.hasProgress()
     }
 
     val progress: Int

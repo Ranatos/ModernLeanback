@@ -385,7 +385,13 @@ class HomeScreenAdapter(
                     view = mInflater.inflate(R.layout.home_notification_row, parent, false)
                     val notifList: NotificationRowView? = view.findViewById(R.id.list)
                     if (modernHome) {
-                        view.layoutParams.height = view.resources.getDimensionPixelSize(R.dimen.home_media_row_height)
+                        // Let the row follow its cards, without reserving an empty metadata area.
+                        view.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                        view.findViewById<HomeScreenView>(R.id.home_screen_messaging).apply {
+                            layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                            measureAllChildren = false
+                        }
+                        notifList?.layoutParams?.height = ViewGroup.LayoutParams.WRAP_CONTENT
                         view.findViewById<TextView>(R.id.home_media_heading).apply {
                             visibility = View.VISIBLE
                             text = row.title
