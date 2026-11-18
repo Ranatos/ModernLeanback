@@ -16,7 +16,7 @@ class NotificationRowView @JvmOverloads constructor(
 ) : ActiveItemsRowView(context, attrs, defStyle) {
     var compactMediaLayout = false
     private var targetContentHeight = -1
-    private val rowFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+    private val rowFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
         if (compactMediaLayout) {
             val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
             val target = (focusedChild as? RecView)?.requiredRowHeight() ?: imageHeight
@@ -25,14 +25,7 @@ class NotificationRowView @JvmOverloads constructor(
                 // Lay out final geometry once. RecyclerView animates visual offsets, so its
                 // focus scroller has a stable destination throughout the transition.
                 val home = rootView.findViewById<RecyclerView>(R.id.main_list_view)
-                val incomingRow = generateSequence(newFocus) { it.parent as? View }
-                    .firstOrNull { it.parent === home }
-                val insideViewport = home != null && incomingRow != null &&
-                    incomingRow.top >= home.paddingTop &&
-                    incomingRow.bottom <= home.height - home.paddingBottom
-                if (home?.scrollState == RecyclerView.SCROLL_STATE_IDLE && insideViewport) {
-                    home.layoutManager?.requestSimpleAnimationsInNextLayout()
-                }
+                home?.layoutManager?.requestSimpleAnimationsInNextLayout()
                 requestLayout()
             }
         }

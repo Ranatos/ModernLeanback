@@ -514,11 +514,9 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 }
 
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    if (Util.isAmazonDev(this@MainActivity)) {
-                        // The scroller owns row positions while moving; do not leave a second
-                        // item-move animation trailing behind it when it reaches the top.
-                        (recyclerView as? BaseGridView)?.setAnimateChildLayout(
-                            newState == RecyclerView.SCROLL_STATE_IDLE)
+                    if (Util.isAmazonDev(this@MainActivity) && newState == RecyclerView.SCROLL_STATE_IDLE) {
+                        // Row motion remains visible during scrolling, but must settle with it.
+                        recyclerView.itemAnimator?.endAnimations()
                     }
                     mScrollManager?.onScrollStateChanged(newState)
                 }
@@ -535,7 +533,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                     resources.getDimensionPixelSize(R.dimen.home_first_row_top),
                     grid.paddingEnd, grid.paddingBottom)
                 grid.setAnimateChildLayout(true)
-                grid.itemAnimator?.moveDuration = resources.getInteger(R.integer.item_scale_anim_duration).toLong()
+                grid.itemAnimator?.moveDuration = 120L
                 (grid.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)
                     ?.supportsChangeAnimations = false
                 homeNavigation = HomeNavigation(this, grid)
@@ -893,6 +891,11 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         if (isInEditMode) {
             setEditMode(editMode = false, useAnimation = smooth)
         }
+        homeNavigation?.let { navigation ->
+            navigation.focusHomeTab()
+            if (smooth) mListView?.setSelectedPositionSmooth(0) else mListView?.selectedPosition = 0
+            return
+        }
         val currIndex = mListView!!.selectedPosition
         var notifIndex = homeAdapter!!.getRecommendationRowIndex() // 1 - Recommendations row
         mListView?.adapter?.let {
@@ -1172,7 +1175,8 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
 
     private fun onNotificationRowStateUpdate(state: Int) {
-        if (homeNavigation?.showingApps == true) return
+        // Modern home enters content only on OK/Down, never when a feed finishes loading.
+        if (homeNavigation != null) return
         //if (BuildConfig.DEBUG) Log.d(TAG, "onNotificationRowStateUpdate(state: " + state + "), active row position: " + mList!!.selectedPosition)
         if (state == 1 || state == 2) {
             if (!mUserInteracted) {

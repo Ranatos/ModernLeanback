@@ -63,6 +63,7 @@ internal class HomeNavigation(
             if (right - left != oldRight - oldLeft) updateColumns()
         }
         appsGrid.nextFocusUpId = R.id.home_apps_button
+        focusHomeTab()
         refreshApps()
     }
 
