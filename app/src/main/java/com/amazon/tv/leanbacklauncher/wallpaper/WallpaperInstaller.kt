@@ -74,8 +74,11 @@ class WallpaperInstaller private constructor(context: Context) {
                     systemBg = Drawable.createFromPath(file.path)
                 }
             }
-            // default background
+            // A neutral cinematic surface is the default on Fire TV; custom images retain precedence.
+            val googleTvDefault = systemBg == null && com.amazon.tv.leanbacklauncher.util.Util.isAmazonDev(mContext)
             if (systemBg == null) systemBg =
+                if (googleTvDefault) ResourcesCompat.getDrawable(resources, R.drawable.bg_google_tv, null)
+                else
                 if (Build.BRAND == "Amazon" && Build.VERSION.RELEASE == "7.1.2") {
                     ResourcesCompat.getDrawable(resources, R.drawable.bg_ftv_blue, null)
                 } else if (Build.BRAND == "Amazon" && Build.VERSION.RELEASE == "9") {
@@ -83,8 +86,8 @@ class WallpaperInstaller private constructor(context: Context) {
                 } else ResourcesCompat.getDrawable(resources, R.drawable.bg_default, null)
 
             // ContextCompat.getDrawable(mContext, R.drawable.bg_default)
-            val intrinsicWidth = systemBg?.intrinsicWidth ?: 1920
-            val intrinsicHeight = systemBg?.intrinsicHeight ?: 1080
+            val intrinsicWidth = systemBg?.intrinsicWidth?.takeIf { it > 0 } ?: 1920
+            val intrinsicHeight = systemBg?.intrinsicHeight?.takeIf { it > 0 } ?: 1080
             var wallpaperWidth = getDisplayMetrics(mContext).widthPixels
             var wallpaperHeight = wallpaperWidth * intrinsicHeight / intrinsicWidth
             // createBitmap fix (width and height must be > 0)
@@ -98,12 +101,14 @@ class WallpaperInstaller private constructor(context: Context) {
             canvas.drawColor(Color.BLACK)
             systemBg?.setBounds(0, 0, wallpaperWidth, wallpaperHeight)
             systemBg?.draw(canvas)
-            val maskBitmap = BitmapFactory.decodeResource(resources, R.drawable.bg_protection)
-            val maskDrawable = BitmapDrawable(resources, maskBitmap)
-            maskDrawable.tileModeX = TileMode.REPEAT
-            maskDrawable.tileModeY = TileMode.CLAMP
-            maskDrawable.setBounds(0, 0, wallpaperWidth, wallpaperHeight)
-            maskDrawable.draw(canvas)
+            if (!googleTvDefault) {
+                val maskBitmap = BitmapFactory.decodeResource(resources, R.drawable.bg_protection)
+                val maskDrawable = BitmapDrawable(resources, maskBitmap)
+                maskDrawable.tileModeX = TileMode.REPEAT
+                maskDrawable.tileModeY = TileMode.CLAMP
+                maskDrawable.setBounds(0, 0, wallpaperWidth, wallpaperHeight)
+                maskDrawable.draw(canvas)
+            }
             return bitmap
         }
 

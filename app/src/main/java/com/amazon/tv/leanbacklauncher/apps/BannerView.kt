@@ -394,6 +394,11 @@ class BannerView @JvmOverloads constructor(
         super.setZ(z)
     }
 
+    internal fun settleFocusForCarousel() {
+        mFocusAnimator.setFocusImmediate(hasFocus())
+        viewDimmer?.setDimLevelImmediate()
+    }
+
     override fun setAnimationsEnabled(enabled: Boolean) {
         mFocusAnimator.setEnabled(enabled)
         viewDimmer?.setAnimationEnabled(enabled)

@@ -69,12 +69,17 @@ open class ActiveItemsRowView @JvmOverloads constructor(
 
     private fun setCarouselAnimations(view: View, enabled: Boolean) {
         if (view is ParticipatesInScrollAnimation) view.setAnimationsEnabled(enabled)
+        if (!enabled) when (view) {
+            is com.amazon.tv.leanbacklauncher.apps.BannerView -> view.settleFocusForCarousel()
+            is com.amazon.tv.leanbacklauncher.notifications.RecView -> view.settleFocusForCarousel()
+        }
         if (view is ViewGroup) for (index in 0 until view.childCount)
             setCarouselAnimations(view.getChildAt(index), enabled)
     }
 
     private fun restoreCarouselAnimations() {
         if (carouselAnimationsDisabled) {
+            setCarouselAnimations(this, false)
             carouselAnimationsDisabled = false
             setCarouselAnimations(this, true)
         }

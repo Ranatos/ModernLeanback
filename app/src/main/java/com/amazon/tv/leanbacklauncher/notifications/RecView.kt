@@ -333,6 +333,11 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mDimmer.setDimState(dimState, z)
     }
 
+    internal fun settleFocusForCarousel() {
+        mFocusAnimator?.setFocusImmediate(hasFocus())
+        mDimmer.setDimLevelImmediate()
+    }
+
     override fun setAnimationsEnabled(enabled: Boolean) {
         mFocusAnimator!!.setEnabled(enabled)
     }
