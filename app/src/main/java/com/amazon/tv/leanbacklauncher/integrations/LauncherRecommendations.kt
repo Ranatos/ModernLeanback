@@ -39,6 +39,7 @@ internal class LauncherRecommendations(context: Context) {
     )
     private data class PlaybackCard(val artwork: PlaybackArtwork, val state: Int, val progress: Int)
     private var lastPlayback: PlaybackCard? = null
+    private var lastPlaybackSession: android.media.session.MediaController? = null
     private var lastPlaybackImage: Bitmap? = null
     private var lastPlaybackSeenAt = 0L
 
@@ -145,10 +146,23 @@ internal class LauncherRecommendations(context: Context) {
         } catch (_: SecurityException) {
             emptyList()
         }
-        val session = sessions
-            .filter { it.playbackState?.state in listOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_PAUSED) &&
-                !it.metadata?.displayTitle().isNullOrBlank() }
-            .minByOrNull { if (it.playbackState?.state == PlaybackState.STATE_PLAYING) 0 else 1 }
+        fun usable(controller: android.media.session.MediaController): Boolean {
+            val state = controller.playbackState ?: return false
+            if (controller.metadata?.displayTitle().isNullOrBlank()) return false
+            if (state.state == PlaybackState.STATE_PLAYING || state.state == PlaybackState.STATE_PAUSED) return true
+            // Fire TV apps can clear their active session on Home without an explicit stop.
+            return state.state == PlaybackState.STATE_NONE &&
+                state.actions and (PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PLAY_PAUSE) != 0L &&
+                (controller.metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0) > 0
+        }
+        val candidates = (sessions + listOfNotNull(lastPlaybackSession)).distinctBy { it.sessionToken }
+        val session = candidates.filter(::usable).minByOrNull {
+            when (it.playbackState?.state) {
+                PlaybackState.STATE_PLAYING -> 0
+                PlaybackState.STATE_PAUSED -> 1
+                else -> 2
+            }
+        }
         val metadata = session?.metadata
         val state = session?.playbackState
         if (session == null || metadata == null || state == null) {
@@ -162,6 +176,7 @@ internal class LauncherRecommendations(context: Context) {
             clearStalePlayback()
             return
         }
+        lastPlaybackSession = session
         val title = metadata.displayTitle() ?: return clearNowPlaying()
         val duration = metadata.getLong(MediaMetadata.METADATA_KEY_DURATION)
         val delta = if (state.state == PlaybackState.STATE_PLAYING && state.lastPositionUpdateTime > 0)
@@ -183,7 +198,11 @@ internal class LauncherRecommendations(context: Context) {
         lastPlaybackSeenAt = SystemClock.elapsedRealtime()
         if (key == lastPlayback) return
         val label = applicationLabel(session.packageName)
-        val stateLabel = if (state.state == PlaybackState.STATE_PAUSED) R.string.rec_paused else R.string.rec_now_playing
+        val stateLabel = when (state.state) {
+            PlaybackState.STATE_NONE -> R.string.rec_recently_played
+            PlaybackState.STATE_PAUSED -> R.string.rec_paused
+            else -> R.string.rec_now_playing
+        }
         val cachedImage = lastPlaybackImage.takeIf { lastPlayback?.artwork == artworkKey }
         val image = cachedImage ?: withContext(Dispatchers.IO) {
             bitmap?.let(::fitPlaybackArtwork)
@@ -198,7 +217,10 @@ internal class LauncherRecommendations(context: Context) {
         val elapsed = SystemClock.elapsedRealtime()
         val eventTime = if (state.lastPositionUpdateTime in 1..elapsed)
             now - (elapsed - state.lastPositionUpdateTime) else now
-        publish(NOW_TAG, 0, title, detail.ifBlank { "${app.getString(stateLabel)} · $label" },
+        val subtitle = if (state.state == PlaybackState.STATE_NONE)
+            listOfNotNull(app.getString(stateLabel), artist).joinToString(" · ")
+            else detail.ifBlank { "${app.getString(stateLabel)} · $label" }
+        publish(NOW_TAG, 0, title, subtitle,
             image, launch, percent,
             session.packageName, eventTime)
         lastPlayback = key
@@ -215,6 +237,7 @@ internal class LauncherRecommendations(context: Context) {
         notifications.cancel(NOW_TAG, 0)
         lastPlayback = null
         lastPlaybackImage = null
+        lastPlaybackSession = null
     }
 
     private fun publish(

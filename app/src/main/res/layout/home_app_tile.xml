@@ -14,7 +14,7 @@
         android:contentDescription="@null"
         android:visibility="gone" />
 
-    <ImageView
+    <com.amazon.tv.leanbacklauncher.apps.OutlineImageView
         android:id="@id/app_banner"
         android:layout_width="@dimen/home_app_icon_size"
         android:layout_height="@dimen/home_app_icon_size"

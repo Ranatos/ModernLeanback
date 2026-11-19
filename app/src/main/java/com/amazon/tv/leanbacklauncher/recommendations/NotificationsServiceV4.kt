@@ -43,7 +43,13 @@ class NotificationsServiceV4 :
             playbackUpdates?.cancel()
             playbackUpdates = scope.launch {
                 while (isActive) {
-                    launcherRecommendations.refreshNowPlaying()
+                    try {
+                        launcherRecommendations.refreshNowPlaying()
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.w("PlaybackCards", "Playback refresh failed: ${error.javaClass.simpleName}")
+                    }
                     delay(4_000)
                 }
             }

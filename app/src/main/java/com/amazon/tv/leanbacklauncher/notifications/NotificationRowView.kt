@@ -19,7 +19,7 @@ class NotificationRowView @JvmOverloads constructor(
     private val rowFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
         if (compactMediaLayout) {
             val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
-            val target = (focusedChild as? RecView)?.requiredRowHeight() ?: imageHeight
+            val target = RecView.reservedRowHeight(context)
             if (target != targetContentHeight) {
                 targetContentHeight = target
                 // Final geometry is measured once; HomeRowsGridView animates direct jumps.
@@ -47,7 +47,7 @@ class NotificationRowView @JvmOverloads constructor(
         // Leanback's horizontal grid cannot infer a reliable cross-axis size from wrap_content.
         // Supply the image height explicitly, adding metadata only for the focused card.
         val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
-        val contentHeight = (focusedChild as? RecView)?.requiredRowHeight() ?: imageHeight
+        val contentHeight = RecView.reservedRowHeight(context)
         targetContentHeight = contentHeight
         val rowHeight = paddingTop + contentHeight + paddingBottom
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(rowHeight, MeasureSpec.EXACTLY))

@@ -296,4 +296,5 @@ or recommendations will not work properly."</string>
     <string name="jellyfin_latest">Recently added</string>
     <string name="jellyfin_movie_suggestions">Movie recommendations</string>
     <string name="jellyfin_connection_settings">Manage connection</string>
+    <string name="rec_recently_played">Recently played</string>
 </resources>

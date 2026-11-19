@@ -225,13 +225,8 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
 
     protected fun bindExpandedInfoArea() {
         if (!mExpandedInfoAreaBound) {
-            if (width.toFloat() / mImageHeight.toFloat() > 1.5f) {
-                mTitleView?.maxLines = 1
-                mContentView?.maxLines = 1
-            } else {
-                mTitleView?.maxLines = 2
-                mContentView?.maxLines = 2
-            }
+            mTitleView?.maxLines = 1
+            mContentView?.maxLines = 1
             bindInfoAreaTitleAndContent()
             mExpandedInfoAreaBound = true
             mInfoAreaExpandedHeight = 0
@@ -299,12 +294,8 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
             mSourceNameView.alpha = 1.0f - level
             mTitleView.alpha = level
             mContentView.alpha = level
-            if (mClipBounds == null) {
-                mClipBounds = Rect()
-            }
-            mClipBounds!![0, 0, width] =
-                mImageHeight + mInfoAreaCollapsedHeight + ((mInfoAreaExpandedHeight - mInfoAreaCollapsedHeight).toFloat() * level).roundToInt()
-            clipBounds = mClipBounds
+            // Fade metadata within a permanently reserved area; never expand the card's bounds.
+            clipBounds = null
             mFocusLevelAnimating = true
             mFocusLevel = level
             interpolateBadgeIconLayout()
@@ -367,23 +358,15 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
             MeasureSpec.makeMeasureSpec(endBound - startBound, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(mInfoAreaCollapsedHeight, MeasureSpec.EXACTLY)
         )
-        if (mExpandedInfoAreaBound && mInfoAreaExpandedHeight == 0) {
-            measureExpandedInfoArea(cardWidth)
-        }
+        bindExpandedInfoArea()
+        if (mInfoAreaExpandedHeight == 0) measureExpandedInfoArea(cardWidth)
         setMeasuredDimension(
             cardWidth,
-            if (mFocusLevel == 0.0f) mImageHeight + mInfoAreaCollapsedHeight else mImageHeight + mInfoAreaExpandedHeight
+            mImageHeight + reservedCaptionHeight(context)
         )
     }
 
-    internal fun requiredRowHeight(): Int {
-        if (!hasFocus()) return mImageHeight
-        bindExpandedInfoArea()
-        if (mInfoAreaExpandedHeight == 0) measureExpandedInfoArea(calculateCardWidth())
-        // Scaling uses the card's center pivot: only half the enlargement extends below it.
-        val bottomScale = 1.0 + (mScaleFactor - 1.0) / 2.0
-        return ceil((mImageHeight + mInfoAreaExpandedHeight) * bottomScale).toInt()
-    }
+    internal fun requiredRowHeight(): Int = reservedRowHeight(context)
 
     private fun calculateCardWidth(): Int {
         var cardWidth = dataWidth
@@ -420,8 +403,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
         mContentView!!.measure(MeasureSpec.makeMeasureSpec(textWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(0, if (mContentView.text.isNullOrBlank()) MeasureSpec.EXACTLY else MeasureSpec.UNSPECIFIED))
-        val textHeight = (mTitleView.measuredHeight + mContentView.measuredHeight) / mScaleFactor
-        mInfoAreaExpandedHeight = (mInfoAreaPaddingTop + maxOf(textHeight, if (mBadgeIcon != null) mBadgeSize / mScaleFactor else 0f) + mInfoAreaPaddingBottom).toInt()
+        mInfoAreaExpandedHeight = reservedCaptionHeight(context)
     }
 
     protected fun layoutMainImage(width: Int) {
@@ -645,6 +627,16 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     companion object {
+        private fun reservedCaptionHeight(context: Context): Int =
+            ceil(context.resources.getDimension(R.dimen.home_media_caption_height) *
+                context.resources.configuration.fontScale.coerceAtLeast(1f).toDouble()).toInt()
+
+        internal fun reservedRowHeight(context: Context): Int {
+            val image = context.resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
+            val scale = context.resources.getFraction(R.fraction.lb_focus_zoom_factor_medium, 1, 1)
+            return ceil((image + reservedCaptionHeight(context)) * (1.0 + (scale - 1.0) / 2.0)).toInt()
+        }
+
         private val sPaint = Paint()
         private val sRect = RectF()
     }

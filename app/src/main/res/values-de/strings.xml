@@ -239,4 +239,5 @@ Rufe die Einstellungen auf, um sie zu aktivieren"</string>
     <string name="jellyfin_latest">Zuletzt hinzugefügt</string>
     <string name="jellyfin_movie_suggestions">Filmempfehlungen</string>
     <string name="jellyfin_connection_settings">Verbindung verwalten</string>
+    <string name="rec_recently_played">Zuletzt wiedergegeben</string>
 </resources>

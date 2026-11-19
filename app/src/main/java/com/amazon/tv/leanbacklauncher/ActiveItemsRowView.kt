@@ -35,10 +35,14 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     private var carouselDistance = 0f
     private var carouselWaiting = false
     private var carouselSeam = 0f
+    private var carouselLayoutReady: android.view.ViewTreeObserver.OnPreDrawListener? = null
     private val cancelCarousel = Runnable { clearCarousel() }
 
     private fun clearCarousel() {
+        carouselLayoutReady?.let { viewTreeObserver.removeOnPreDrawListener(it) }
+        carouselLayoutReady = null
         carouselAnimator?.cancel()
+        suppressLayout(false)
         carouselAnimator = null
         carouselSnapshot?.recycle()
         carouselSnapshot = null
@@ -95,8 +99,13 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                 if (!circularTransitionInProgress) return
                 if (hasFocus()) viewHolder.itemView.requestFocus()
                 // Wait for final bounds, then place the target directly beyond the outgoing card.
-                postOnAnimation {
-                    if (!circularTransitionInProgress) return@postOnAnimation
+                val ready = object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                    viewTreeObserver.removeOnPreDrawListener(this)
+                    carouselLayoutReady = null
+                    if (!circularTransitionInProgress) return true
+                    // Target bounds are final now; keep feed updates from moving them mid-transition.
+                    suppressLayout(true)
                     val card = viewHolder.itemView
                     val gap = resources.getDimensionPixelSize(R.dimen.inter_card_spacing)
                     val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
@@ -114,13 +123,19 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                                 carouselSnapshot?.recycle()
                                 carouselSnapshot = null
                                 circularTransitionInProgress = false
+                                suppressLayout(false)
                                 removeCallbacks(cancelCarousel)
                                 invalidate()
                             }
                         })
                         start()
                     }
+                    return true
+                    }
                 }
+                carouselLayoutReady = ready
+                viewTreeObserver.addOnPreDrawListener(ready)
+                invalidate()
             }
         })
         postDelayed(cancelCarousel, 1500L)
