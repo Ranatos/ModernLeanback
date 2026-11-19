@@ -468,6 +468,13 @@ class HomeScreenAdapter(
         focusHomeRow(grid, index)
     }
 
+    fun focusFirstContent(grid: BaseGridView) {
+        val index = mVisRowsList.indexOfFirst {
+            it.type != RowType.SETTINGS && (it.adapter?.itemCount ?: 0) > 0
+        }
+        focusHomeRow(grid, index)
+    }
+
     private fun firstAppRow(): Int = mVisRowsList.indexOfFirst {
         it.adapter is AppsAdapter && it.type != RowType.SETTINGS
     }
@@ -475,6 +482,14 @@ class HomeScreenAdapter(
     private fun focusHomeRow(grid: BaseGridView, index: Int) {
         if (index < 0) return
         (grid as? HomeRowsGridView)?.beginFocusTransition()
+        val attachedRow = grid.findViewHolderForAdapterPosition(index)?.itemView
+            ?.findViewById<BaseGridView>(R.id.list)
+        val first = attachedRow?.findViewHolderForAdapterPosition(0)?.itemView
+        if (first != null && first.isShown) {
+            attachedRow.selectedPosition = 0
+            first.requestFocus()
+            return
+        }
         grid.setSelectedPositionSmooth(index, object : ViewHolderTask {
             override fun run(viewHolder: RecyclerView.ViewHolder) {
                 val row = viewHolder.itemView.findViewById<BaseGridView>(R.id.list) ?: return

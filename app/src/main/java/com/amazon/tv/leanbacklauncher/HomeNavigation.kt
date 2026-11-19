@@ -31,6 +31,7 @@ internal class HomeNavigation(
     private val appsAdapter = UserAppsAdapter(activity)
     private var loadJob: Job? = null
     private var homeFocus: View? = null
+    private var pendingContentFocus = false
     private var appsColumns = 1
     private var appMessage = R.string.home_apps_loading
     var showingApps = false
@@ -39,7 +40,11 @@ internal class HomeNavigation(
     init {
         header.visibility = View.VISIBLE
         header.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
-            if (!showingApps && home.hasFocus()) homeFocus = focused
+            if (!showingApps && home.hasFocus() && isContentCard(focused)) {
+                homeFocus = focused
+                pendingContentFocus = false
+            }
+            if (showingApps && appsGrid.hasFocus()) pendingContentFocus = false
         }
         homeButton.isActivated = true
         home.setOnKeyInterceptListener { event ->
@@ -79,7 +84,21 @@ internal class HomeNavigation(
         }
         appsGrid.nextFocusUpId = R.id.home_apps_button
         focusHomeTab()
+        home.adapter?.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() = onHomeContentChanged()
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = onHomeContentChanged()
+        })
         refreshApps()
+    }
+
+    private fun isContentCard(view: View?): Boolean =
+        view is com.amazon.tv.leanbacklauncher.notifications.RecView ||
+            view is com.amazon.tv.leanbacklauncher.apps.BannerView
+
+    fun onHomeContentChanged() {
+        if (pendingContentFocus && header.hasFocus()) header.post {
+            if (pendingContentFocus && header.hasFocus()) focusContent()
+        }
     }
 
     fun refreshApps() {
@@ -96,6 +115,7 @@ internal class HomeNavigation(
                 appMessage = R.string.home_apps_load_failed
             }
             updateAppMessage()
+            onHomeContentChanged()
         }
     }
 
@@ -180,6 +200,10 @@ internal class HomeNavigation(
     }
 
     private fun focusContent() {
+        pendingContentFocus = true
+        val content = if (showingApps) appsGrid else home
+        content.visibility = View.VISIBLE
+        content.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         if (!showingApps) (home as? HomeRowsGridView)?.beginFocusTransition()
         if (showingApps) {
             if (appsAdapter.itemCount == 0) return
@@ -188,8 +212,12 @@ internal class HomeNavigation(
                     viewHolder.itemView.requestFocus()
                 }
             })
-        } else if (homeFocus?.requestFocus() != true) {
-            activity.homeAdapter?.focusFirstRecommendation(home)
+        } else {
+            val previous = homeFocus?.takeIf { isContentCard(it) && it.isAttachedToWindow && it.isShown }
+            if (previous?.requestFocus() != true || !home.hasFocus()) {
+                homeFocus = null
+                activity.homeAdapter?.focusFirstContent(home)
+            }
         }
     }
 }

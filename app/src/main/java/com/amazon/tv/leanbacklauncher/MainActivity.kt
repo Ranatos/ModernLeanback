@@ -1170,7 +1170,10 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
 
     private fun onNotificationRowStateUpdate(state: Int) {
         // Modern home enters content only on OK/Down, never when a feed finishes loading.
-        if (homeNavigation != null) return
+        homeNavigation?.let {
+            it.onHomeContentChanged()
+            return
+        }
         //if (BuildConfig.DEBUG) Log.d(TAG, "onNotificationRowStateUpdate(state: " + state + "), active row position: " + mList!!.selectedPosition)
         if (state == 1 || state == 2) {
             if (!mUserInteracted) {
