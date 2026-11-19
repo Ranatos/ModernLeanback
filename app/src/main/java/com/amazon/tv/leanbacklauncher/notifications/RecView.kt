@@ -253,6 +253,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     private fun createTextView(textSize: Float, textColor: Int): TextView {
         val textView = TextView(context)
         textView.typeface = mTypeface
+        textView.includeFontPadding = false
         textView.setTextSize(0, textSize)
         textView.setTextColor(textColor)
         textView.ellipsize = TruncateAt.END
@@ -362,11 +363,13 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         if (mInfoAreaExpandedHeight == 0) measureExpandedInfoArea(cardWidth)
         setMeasuredDimension(
             cardWidth,
-            mImageHeight + reservedCaptionHeight(context)
+            mImageHeight + if (rowHasCaption() || mFocusLevel > 0f) reservedCaptionHeight(context) else 0
         )
     }
 
-    internal fun requiredRowHeight(): Int = reservedRowHeight(context)
+    private fun rowHasCaption(): Boolean = hasFocus() || (parent as? NotificationRowView)?.hasFocus() == true
+
+    internal fun requiredRowHeight(): Int = if (rowHasCaption()) reservedRowHeight(context) else mImageHeight
 
     private fun calculateCardWidth(): Int {
         var cardWidth = dataWidth

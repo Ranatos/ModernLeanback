@@ -30,6 +30,10 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     private var keepAtListStart = true
     private var circularTransitionInProgress = false
     private var carouselSnapshot: android.graphics.Bitmap? = null
+    private var carouselIncoming: android.graphics.Bitmap? = null
+    private var carouselClipLeft = 0f
+    private var carouselClipRight = 0f
+    private var carouselAnimationsDisabled = false
     private var carouselAnimator: android.animation.ValueAnimator? = null
     private var carouselOffset = 0f
     private var carouselDistance = 0f
@@ -46,6 +50,9 @@ open class ActiveItemsRowView @JvmOverloads constructor(
         carouselAnimator = null
         carouselSnapshot?.recycle()
         carouselSnapshot = null
+        carouselIncoming?.recycle()
+        carouselIncoming = null
+        restoreCarouselAnimations()
         carouselOffset = 0f
         carouselWaiting = false
         circularTransitionInProgress = false
@@ -53,39 +60,63 @@ open class ActiveItemsRowView @JvmOverloads constructor(
         invalidate()
     }
 
+    private fun carouselFrame(): android.graphics.Bitmap {
+        val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        // Bypass our transition layers and capture the actual, settled card geometry.
+        super.dispatchDraw(android.graphics.Canvas(bitmap))
+        return bitmap
+    }
+
+    private fun setCarouselAnimations(view: View, enabled: Boolean) {
+        if (view is ParticipatesInScrollAnimation) view.setAnimationsEnabled(enabled)
+        if (view is ViewGroup) for (index in 0 until view.childCount)
+            setCarouselAnimations(view.getChildAt(index), enabled)
+    }
+
+    private fun restoreCarouselAnimations() {
+        if (carouselAnimationsDisabled) {
+            carouselAnimationsDisabled = false
+            setCarouselAnimations(this, true)
+        }
+    }
+
+    private fun visibleCardBounds(card: View): android.graphics.RectF =
+        android.graphics.RectF(0f, 0f, card.width.toFloat(), card.height.toFloat()).apply {
+            card.matrix.mapRect(this)
+            offset(card.left.toFloat(), card.top.toFloat())
+        }
+
     override fun dispatchDraw(canvas: android.graphics.Canvas) {
-        val snapshot = carouselSnapshot
-        if (snapshot == null) {
-            super.dispatchDraw(canvas)
-            return
-        }
-        val save = canvas.save()
-        if (!carouselWaiting) {
-            val seam = carouselSeam + carouselOffset
-            if (carouselDistance > 0) canvas.clipRect(-width.toFloat(), -height.toFloat(), seam, height * 2f)
-            else canvas.clipRect(seam, -height.toFloat(), width * 2f, height * 2f)
-        }
-        canvas.translate(if (carouselWaiting) 0f else carouselOffset - carouselDistance, 0f)
-        canvas.drawBitmap(snapshot, 0f, 0f, null)
-        canvas.restoreToCount(save)
-        if (!carouselWaiting) {
-            val incoming = canvas.save()
-            val seam = carouselSeam + carouselOffset
-            if (carouselDistance > 0) canvas.clipRect(seam, -height.toFloat(), width * 2f, height * 2f)
-            else canvas.clipRect(-width.toFloat(), -height.toFloat(), seam, height * 2f)
-            canvas.translate(carouselOffset, 0f)
-            super.dispatchDraw(canvas)
-            canvas.restoreToCount(incoming)
-        }
+        val outgoing = carouselSnapshot
+        val incoming = carouselIncoming
+        if (outgoing == null) { super.dispatchDraw(canvas); return }
+        if (carouselWaiting || incoming == null) { canvas.drawBitmap(outgoing, 0f, 0f, null); return }
+
+        // Both frames use one offset and one clock. No live focus/layout animation participates.
+        val seam = carouselSeam + carouselOffset
+        val saved = canvas.save()
+        canvas.clipRect(carouselClipLeft, -height.toFloat(), carouselClipRight, height * 2f)
+        val oldLayer = canvas.save()
+        if (carouselDistance > 0) canvas.clipRect(carouselClipLeft, -height.toFloat(), seam, height * 2f)
+        else canvas.clipRect(seam, -height.toFloat(), carouselClipRight, height * 2f)
+        canvas.drawBitmap(outgoing, carouselOffset - carouselDistance, 0f, null)
+        canvas.restoreToCount(oldLayer)
+        val newLayer = canvas.save()
+        if (carouselDistance > 0) canvas.clipRect(seam, -height.toFloat(), carouselClipRight, height * 2f)
+        else canvas.clipRect(carouselClipLeft, -height.toFloat(), seam, height * 2f)
+        canvas.drawBitmap(incoming, carouselOffset, 0f, null)
+        canvas.restoreToCount(newLayer)
+        canvas.restoreToCount(saved)
     }
 
     private fun animateCircularTransition(forward: Boolean) {
         if (width <= 0 || height <= 0) return
         val oldCard = findViewHolderForAdapterPosition(selectedPosition)?.itemView ?: return
-        val oldLeft = oldCard.left
-        val oldRight = oldCard.right
-        val snapshot = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-        draw(android.graphics.Canvas(snapshot))
+        carouselAnimationsDisabled = true
+        setCarouselAnimations(this, false)
+        itemAnimator?.endAnimations()
+        val oldBounds = visibleCardBounds(oldCard)
+        val snapshot = carouselFrame()
         circularTransitionInProgress = true
         carouselSnapshot = snapshot
         carouselWaiting = true
@@ -97,6 +128,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
         setSelectedPosition(target, object : ViewHolderTask {
             override fun run(viewHolder: RecyclerView.ViewHolder) {
                 if (!circularTransitionInProgress) return
+                setCarouselAnimations(viewHolder.itemView, false)
                 if (hasFocus()) viewHolder.itemView.requestFocus()
                 // Wait for final bounds, then place the target directly beyond the outgoing card.
                 val ready = object : android.view.ViewTreeObserver.OnPreDrawListener {
@@ -107,11 +139,16 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                     // Target bounds are final now; keep feed updates from moving them mid-transition.
                     suppressLayout(true)
                     val card = viewHolder.itemView
+                    setCarouselAnimations(this@ActiveItemsRowView, false)
+                    val newBounds = visibleCardBounds(card)
+                    carouselIncoming = carouselFrame()
                     val gap = resources.getDimensionPixelSize(R.dimen.inter_card_spacing)
                     val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
-                    carouselDistance = if (rightward) (oldRight + gap - card.left).toFloat()
-                        else (oldLeft - gap - card.right).toFloat()
-                    carouselSeam = if (rightward) card.left - gap / 2f else card.right + gap / 2f
+                    carouselDistance = if (rightward) oldBounds.right + gap - newBounds.left
+                        else oldBounds.left - gap - newBounds.right
+                    carouselSeam = if (rightward) newBounds.left - gap / 2f else newBounds.right + gap / 2f
+                    carouselClipLeft = minOf(paddingLeft.toFloat(), oldBounds.left, newBounds.left) - gap / 2f
+                    carouselClipRight = maxOf((width - paddingRight).toFloat(), oldBounds.right, newBounds.right) + gap / 2f
                     carouselOffset = carouselDistance
                     carouselWaiting = false
                     carouselAnimator = android.animation.ValueAnimator.ofFloat(carouselDistance, 0f).apply {
@@ -122,6 +159,9 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                             override fun onAnimationEnd(animation: android.animation.Animator) {
                                 carouselSnapshot?.recycle()
                                 carouselSnapshot = null
+                                carouselIncoming?.recycle()
+                                carouselIncoming = null
+                                restoreCarouselAnimations()
                                 circularTransitionInProgress = false
                                 suppressLayout(false)
                                 removeCallbacks(cancelCarousel)
@@ -251,6 +291,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
 
     override fun onChildAttachedToWindow(child: View) {
         super.onChildAttachedToWindow(child)
+        if (carouselAnimationsDisabled) setCarouselAnimations(child, false)
         child.isActivated = ViewDimmer.dimStateToActivated(mDimState)
         if (child is DimmableItem) {
             (child as DimmableItem).setDimState(mDimState, false)
