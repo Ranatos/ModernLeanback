@@ -53,7 +53,7 @@
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES" />
 
-    <permission android:name="com.amazon.tv.leanbacklauncher.permission.MIGRATE_RECOMMENDATIONS_DATA" />
+    <permission android:name="${applicationId}.permission.MIGRATE_RECOMMENDATIONS_DATA" />
 
     <application
         android:name="com.amazon.tv.leanbacklauncher.LauncherApp"
@@ -178,9 +178,9 @@
 
         <provider
             android:name="com.amazon.tv.leanbacklauncher.migration.DbMigrationContentProvider"
-            android:authorities="com.amazon.tv.tvrecommendations.migration"
+            android:authorities="${applicationId}.recommendations.migration"
             android:exported="true"
-            android:permission="com.amazon.tv.leanbacklauncher.permission.MIGRATE_RECOMMENDATIONS_DATA" />
+            android:permission="${applicationId}.permission.MIGRATE_RECOMMENDATIONS_DATA" />
 
         <receiver android:name="com.amazon.tv.leanbacklauncher.wallpaper.WallpaperInstaller$WallpaperChangedReceiver"
             android:exported="true">
