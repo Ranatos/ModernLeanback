@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import com.amazon.tv.leanbacklauncher.PackageResourceCache
 import com.amazon.tv.leanbacklauncher.integrations.Jellyfin
+import com.amazon.tv.leanbacklauncher.integrations.NetflixRecommendations
 import com.amazon.tv.tvrecommendations.TvRecommendation
 import com.bumptech.glide.request.target.SizeReadyCallback
 
@@ -14,8 +15,11 @@ class RecCardView internal constructor(context: Context?, private val mResourceC
     constructor(context: Context?) : this(context, PackageResourceCache.getInstance(context))
 
     public override fun bindInfoAreaTitleAndContent() {
-        mTitleView!!.text = mRecommendation!!.title
-        mContentView!!.text = mRecommendation!!.text
+        val rec = mRecommendation ?: return
+        val (title, subtitle) = if (rec.packageName == NetflixRecommendations.PACKAGE)
+            NetflixRecommendations.cardText(rec.title, rec.text) else rec.title to rec.text
+        mTitleView!!.text = title
+        mContentView!!.text = subtitle
     }
 
     override val contentImage: Bitmap?

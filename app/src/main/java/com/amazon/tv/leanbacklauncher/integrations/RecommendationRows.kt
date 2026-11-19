@@ -41,8 +41,8 @@ internal object RecommendationRows {
             return false
         }
         val continuing = when {
-            rec.sourcePackageName == Jellyfin.PACKAGE -> true
             rec.sourcePackageName != null && rec.group == LauncherRecommendations.NOW_GROUP -> true
+            rec.sourcePackageName == Jellyfin.PACKAGE -> rec.group.orEmpty().startsWith("jellyfin.resume.")
             source == NetflixRecommendations.PACKAGE -> NetflixRecommendations.isResumeTitle(rec.title)
             source in primePackages -> primeResume.containsMatchIn(rec.group.orEmpty()) ||
                 primeResume.containsMatchIn(rec.title?.toString().orEmpty()) ||

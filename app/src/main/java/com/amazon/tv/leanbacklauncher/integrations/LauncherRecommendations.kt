@@ -35,6 +35,7 @@ internal class LauncherRecommendations(context: Context) {
     private val notifications = app.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private data class PlaybackArtwork(
         val token: MediaSession.Token, val title: String, val uri: String?, val hasBitmap: Boolean,
+        val subtitle: String?, val bitmapHash: Int?,
     )
     private data class PlaybackCard(val artwork: PlaybackArtwork, val state: Int, val progress: Int)
     private var lastPlayback: PlaybackCard? = null
@@ -44,6 +45,8 @@ internal class LauncherRecommendations(context: Context) {
     companion object {
         const val EXTRA_SOURCE_PACKAGE = "com.amazon.tv.leanbacklauncher.extra.SOURCE_PACKAGE"
         private const val JELLYFIN_TAG = "jellyfin.resume"
+        private const val LATEST_TAG = "jellyfin.latest"
+        private const val MOVIES_TAG = "jellyfin.movies"
         private const val NOW_TAG = "launcher.now_playing"
         const val NOW_GROUP = "$NOW_TAG.0"
         private const val NOW_PREF = "recommendation_now_playing"
@@ -59,7 +62,7 @@ internal class LauncherRecommendations(context: Context) {
 
         fun clearJellyfin(context: Context) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            repeat(Jellyfin.LIMIT) { manager.cancel(JELLYFIN_TAG, it) }
+            for (tag in listOf(JELLYFIN_TAG, LATEST_TAG, MOVIES_TAG)) repeat(Jellyfin.LIMIT) { manager.cancel(tag, it) }
         }
     }
 
@@ -83,14 +86,34 @@ internal class LauncherRecommendations(context: Context) {
             return
         }
         if (Jellyfin.session(app) != session || !runnable()) return
+        publishJellyfin(session, launch, JELLYFIN_TAG, titles, 7000)
+        val preferences = PreferenceManager.getDefaultSharedPreferences(app)
+        val seen = titles.map { it.id }.toMutableSet()
+        for ((tag, key, requestBase) in listOf(Triple(LATEST_TAG, Jellyfin.LATEST_PREF, 7200), Triple(MOVIES_TAG, Jellyfin.MOVIES_PREF, 7300))) {
+            if (!preferences.getBoolean(key, true)) {
+                repeat(Jellyfin.LIMIT) { notifications.cancel(tag, it) }
+                continue
+            }
+            try {
+                val suggestions = Jellyfin.suggestions(app, session, tag == LATEST_TAG)
+                    .filterNot { it.id in seen }
+                publishJellyfin(session, launch, tag, suggestions, requestBase)
+                seen.addAll(suggestions.map { it.id })
+            } catch (_: Exception) {
+                // A missing/temporarily unavailable suggestion endpoint must not clear resume cards.
+            }
+        }
+    }
+
+    private fun publishJellyfin(session: Jellyfin.Session, launch: Intent, tag: String, titles: List<Jellyfin.Title>, requestBase: Int) {
         for (index in 0 until Jellyfin.LIMIT) {
             val title = titles.getOrNull(index)
             if (title == null) {
-                notifications.cancel(JELLYFIN_TAG, index)
+                notifications.cancel(tag, index)
                 continue
             }
             val intent = Intent(launch).putExtra("ItemId", title.id)
-            val action = PendingIntent.getActivity(app, 7000 + index, intent,
+            val action = PendingIntent.getActivity(app, requestBase + index, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val cover = title.images.firstNotNullOfOrNull { image ->
                 artwork("$image?maxWidth=${Jellyfin.ARTWORK_WIDTH}")?.let { image to it }
@@ -105,7 +128,7 @@ internal class LauncherRecommendations(context: Context) {
             } ?: cover?.first?.let { "$it?maxWidth=${Jellyfin.BACKGROUND_WIDTH}" }
             // The account or the switch may have changed during this request.
             if (Jellyfin.session(app) != session || !runnable()) return
-            publish(JELLYFIN_TAG, index, title.name,
+            publish(tag, index, title.name,
                 title.episode.orEmpty(),
                 art, action, title.percent, Jellyfin.PACKAGE, title.lastPlayedAt, backgroundUri)
         }
@@ -146,8 +169,16 @@ internal class LauncherRecommendations(context: Context) {
         val percent = if (duration > 0 && state.position >= 0)
             ((state.position + delta).toDouble() / duration * 100).toInt().coerceIn(0, 100) else 0
         val description = metadata.description
-        val artworkKey = PlaybackArtwork(session.sessionToken, title, description.iconUri?.toString(),
-            description.iconBitmap != null)
+        val artist = metadata.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+            ?: description.subtitle?.toString()?.takeIf { it.isNotBlank() }
+        val album = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }
+        val detail = listOfNotNull(artist, album).distinct().joinToString(" · ")
+        val bitmap = metadata.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: metadata.getBitmap(MediaMetadata.METADATA_KEY_ART) ?: description.iconBitmap
+        val imageUri = metadata.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI)
+            ?: metadata.getString(MediaMetadata.METADATA_KEY_ART_URI) ?: description.iconUri?.toString()
+        val artworkKey = PlaybackArtwork(session.sessionToken, title, imageUri,
+            bitmap != null, detail, bitmap?.generationId)
         val key = PlaybackCard(artworkKey, state.state, percent)
         lastPlaybackSeenAt = SystemClock.elapsedRealtime()
         if (key == lastPlayback) return
@@ -155,8 +186,8 @@ internal class LauncherRecommendations(context: Context) {
         val stateLabel = if (state.state == PlaybackState.STATE_PAUSED) R.string.rec_paused else R.string.rec_now_playing
         val cachedImage = lastPlaybackImage.takeIf { lastPlayback?.artwork == artworkKey }
         val image = cachedImage ?: withContext(Dispatchers.IO) {
-            description.iconBitmap?.let(::cropCardArtwork)
-                ?: artworkKey.uri?.let(::artwork)
+            bitmap?.let(::fitPlaybackArtwork)
+                ?: artworkKey.uri?.let(::playbackArtwork)
                 ?: fallbackArtwork(session.packageName)
         }
         if (!showNowPlaying(app) || !runnable()) {
@@ -167,7 +198,7 @@ internal class LauncherRecommendations(context: Context) {
         val elapsed = SystemClock.elapsedRealtime()
         val eventTime = if (state.lastPositionUpdateTime in 1..elapsed)
             now - (elapsed - state.lastPositionUpdateTime) else now
-        publish(NOW_TAG, 0, title, "${app.getString(stateLabel)} · $label",
+        publish(NOW_TAG, 0, title, detail.ifBlank { "${app.getString(stateLabel)} · $label" },
             image, launch, percent,
             session.packageName, eventTime)
         lastPlayback = key
@@ -239,6 +270,25 @@ internal class LauncherRecommendations(context: Context) {
         } finally {
             Glide.with(app).clear(request)
         }
+    }
+
+    private fun playbackArtwork(url: String): Bitmap? {
+        val request = Glide.with(app).asBitmap().load(url).fitCenter().submit(Jellyfin.ARTWORK_WIDTH, Jellyfin.ARTWORK_HEIGHT)
+        return try { fitPlaybackArtwork(request.get(6, java.util.concurrent.TimeUnit.SECONDS)) }
+        catch (_: Exception) { null } finally { Glide.with(app).clear(request) }
+    }
+
+    private fun fitPlaybackArtwork(source: Bitmap): Bitmap {
+        val width = Jellyfin.ARTWORK_WIDTH
+        val height = Jellyfin.ARTWORK_HEIGHT
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(result)
+        canvas.drawColor(Color.rgb(32, 32, 32))
+        val scale = minOf(width.toFloat() / source.width, height.toFloat() / source.height)
+        val left = (width - source.width * scale) / 2f
+        val top = (height - source.height * scale) / 2f
+        canvas.drawBitmap(source, null, RectF(left, top, width - left, height - top), Paint(Paint.FILTER_BITMAP_FLAG))
+        return result
     }
 
     private fun cropCardArtwork(source: Bitmap): Bitmap {

@@ -97,38 +97,70 @@ internal object Jellyfin {
             authorization = authorization(context, session.token),
         )
         val items = response.getJSONArray("Items")
-        return (0 until minOf(items.length(), LIMIT)).mapNotNull { index ->
-            val item = items.getJSONObject(index)
-            val id = item.getString("Id")
-            if (!id.matches(Regex("[0-9a-fA-F]{32}|[0-9a-fA-F-]{36}"))) return@mapNotNull null
-            val userData = item.optJSONObject("UserData") ?: return@mapNotNull null
-            val position = userData.optLong("PlaybackPositionTicks")
-            if (position <= 0) return@mapNotNull null
-            val duration = item.optLong("RunTimeTicks")
-            val percent = if (duration > 0) (position.toDouble() * 100 / duration).toInt().coerceIn(1, 100) else 0
-            val name = item.getString("Name")
-            val series = item.optString("SeriesName").takeUnless { it.isBlank() || it == "null" }
-            val tags = item.optJSONObject("ImageTags")
-            val imageTypes = buildList {
-                if (!tags?.optString("Thumb").isNullOrBlank()) add("Thumb")
-                if (series == null && (item.optJSONArray("BackdropImageTags")?.length() ?: 0) > 0) add("Backdrop")
-                add("Primary")
-            }
-            val images = imageTypes.map { "${session.server}/Items/$id/Images/$it" }
-            val backgrounds = buildList {
-                val ownTag = item.optJSONArray("BackdropImageTags")?.optString(0).orEmpty()
-                if (ownTag.isNotBlank()) {
-                    add("${session.server}/Items/$id/Images/Backdrop/0?maxWidth=$BACKGROUND_WIDTH&tag=${Uri.encode(ownTag)}")
-                }
-                val parentId = item.optString("ParentBackdropItemId")
-                val parentTag = item.optJSONArray("ParentBackdropImageTags")?.optString(0).orEmpty()
-                if (parentId.matches(Regex("[0-9a-fA-F]{32}|[0-9a-fA-F-]{36}")) && parentTag.isNotBlank()) {
-                    add("${session.server}/Items/$parentId/Images/Backdrop/0?maxWidth=$BACKGROUND_WIDTH&tag=${Uri.encode(parentTag)}")
-                }
-            }
-            Title(id, series ?: name, if (series != null) name else null, percent, images,
-                parsePlayedDate(userData.optString("LastPlayedDate")), backgrounds)
+        return (0 until minOf(items.length(), LIMIT)).mapNotNull {
+            parseTitle(context, session, items.getJSONObject(it), true)
         }.sortedByDescending { it.lastPlayedAt }
+    }
+
+    const val LATEST_PREF = "jellyfin_for_you_latest"
+    const val MOVIES_PREF = "jellyfin_for_you_movies"
+
+    fun suggestions(context: Context, session: Session, latest: Boolean): List<Title> {
+        val route = if (latest) "/Items/Latest?limit=$LIMIT&includeItemTypes=Movie,Episode&groupItems=true&enableUserData=true"
+            else "/Movies/Recommendations?categoryLimit=3&itemLimit=$LIMIT"
+        val response = httpJson(session.server + route, authorization = authorization(context, session.token))
+        val items = response.optJSONArray("Items") ?: return emptyList()
+        val flat = if (latest) (0 until items.length()).mapNotNull { items.optJSONObject(it) }
+            else (0 until items.length()).flatMap { index ->
+                val group = items.optJSONObject(index)?.optJSONArray("Items") ?: org.json.JSONArray()
+                (0 until group.length()).mapNotNull { group.optJSONObject(it) }
+            }
+        return flat.mapNotNull { parseTitle(context, session, it, false) }.distinctBy { it.id }.take(LIMIT)
+    }
+
+    private fun parseTitle(context: Context, session: Session, item: JSONObject, resume: Boolean): Title? {
+        val id = item.getString("Id")
+        if (!id.matches(Regex("[0-9a-fA-F]{32}|[0-9a-fA-F-]{36}"))) return null
+        val userData = item.optJSONObject("UserData") ?: JSONObject()
+        val position = userData.optLong("PlaybackPositionTicks")
+        if (resume && position <= 0) return null
+        val duration = item.optLong("RunTimeTicks")
+        val percent = if (resume && duration > 0) (position.toDouble() * 100 / duration).toInt().coerceIn(1, 100) else 0
+        val name = item.getString("Name")
+        val series = item.optString("SeriesName").takeUnless { it.isBlank() || it == "null" }
+        val tags = item.optJSONObject("ImageTags")
+        val imageTypes = buildList {
+            if (!tags?.optString("Thumb").isNullOrBlank()) add("Thumb")
+            if (series == null && (item.optJSONArray("BackdropImageTags")?.length() ?: 0) > 0) add("Backdrop")
+            add("Primary")
+        }
+        val images = imageTypes.map { "${session.server}/Items/$id/Images/$it" }
+        val backgrounds = buildList {
+            val ownTag = item.optJSONArray("BackdropImageTags")?.optString(0).orEmpty()
+            if (ownTag.isNotBlank()) {
+                add("${session.server}/Items/$id/Images/Backdrop/0?maxWidth=$BACKGROUND_WIDTH&tag=${Uri.encode(ownTag)}")
+            }
+            val parentId = item.optString("ParentBackdropItemId")
+            val parentTag = item.optJSONArray("ParentBackdropImageTags")?.optString(0).orEmpty()
+            if (parentId.matches(Regex("[0-9a-fA-F]{32}|[0-9a-fA-F-]{36}")) && parentTag.isNotBlank()) {
+                add("${session.server}/Items/$parentId/Images/Backdrop/0?maxWidth=$BACKGROUND_WIDTH&tag=${Uri.encode(parentTag)}")
+            }
+        }
+        val detail = if (series != null) {
+            val season = item.optInt("ParentIndexNumber", -1)
+            val episode = item.optInt("IndexNumber", -1)
+            val number = listOfNotNull(
+                season.takeIf { it >= 0 }?.let { "S%02d".format(Locale.ROOT, it) },
+                episode.takeIf { it >= 0 }?.let { "E%02d".format(Locale.ROOT, it) }).joinToString(" · ")
+            listOf(number, name).filter { it.isNotBlank() }.joinToString(" — ")
+        } else {
+            val year = item.optInt("ProductionYear", 0).takeIf { it > 0 }?.toString()
+            val minutes = ((duration - position).coerceAtLeast(0) / 600_000_000.0).let { kotlin.math.ceil(it).toInt() }
+            val remaining = if (resume && minutes > 0) context.getString(com.amazon.tv.leanbacklauncher.R.string.jellyfin_remaining_minutes, minutes) else null
+            listOfNotNull(year, remaining).joinToString(" · ")
+        }
+        return Title(id, series ?: name, detail.takeIf { it.isNotBlank() }, percent, images,
+            parsePlayedDate(userData.optString("LastPlayedDate")), backgrounds)
     }
 
     private fun parsePlayedDate(value: String): Long {

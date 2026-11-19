@@ -292,4 +292,8 @@ or recommendations will not work properly."</string>
     <string name="home_rows_order_description">Set the order of all home screen rows, including hidden rows.</string>
     <string name="home_rows_order_move">Press OK to pick up and move</string>
     <string name="home_rows_order_moving">Move with ↑/↓. Press OK to place.</string>
+    <string name="jellyfin_remaining_minutes">%1$d min remaining</string>
+    <string name="jellyfin_latest">Recently added</string>
+    <string name="jellyfin_movie_suggestions">Movie recommendations</string>
+    <string name="jellyfin_connection_settings">Manage connection</string>
 </resources>

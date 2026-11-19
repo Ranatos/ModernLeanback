@@ -34,6 +34,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
     private var carouselOffset = 0f
     private var carouselDistance = 0f
     private var carouselWaiting = false
+    private var carouselSeam = 0f
     private val cancelCarousel = Runnable { clearCarousel() }
 
     private fun clearCarousel() {
@@ -55,11 +56,19 @@ open class ActiveItemsRowView @JvmOverloads constructor(
             return
         }
         val save = canvas.save()
+        if (!carouselWaiting) {
+            val seam = carouselSeam + carouselOffset
+            if (carouselDistance > 0) canvas.clipRect(-width.toFloat(), -height.toFloat(), seam, height * 2f)
+            else canvas.clipRect(seam, -height.toFloat(), width * 2f, height * 2f)
+        }
         canvas.translate(if (carouselWaiting) 0f else carouselOffset - carouselDistance, 0f)
         canvas.drawBitmap(snapshot, 0f, 0f, null)
         canvas.restoreToCount(save)
         if (!carouselWaiting) {
             val incoming = canvas.save()
+            val seam = carouselSeam + carouselOffset
+            if (carouselDistance > 0) canvas.clipRect(seam, -height.toFloat(), width * 2f, height * 2f)
+            else canvas.clipRect(-width.toFloat(), -height.toFloat(), seam, height * 2f)
             canvas.translate(carouselOffset, 0f)
             super.dispatchDraw(canvas)
             canvas.restoreToCount(incoming)
@@ -93,6 +102,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                     val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
                     carouselDistance = if (rightward) (oldRight + gap - card.left).toFloat()
                         else (oldLeft - gap - card.right).toFloat()
+                    carouselSeam = if (rightward) card.left - gap / 2f else card.right + gap / 2f
                     carouselOffset = carouselDistance
                     carouselWaiting = false
                     carouselAnimator = android.animation.ValueAnimator.ofFloat(carouselDistance, 0f).apply {

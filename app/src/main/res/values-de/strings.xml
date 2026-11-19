@@ -235,4 +235,8 @@ Rufe die Einstellungen auf, um sie zu aktivieren"</string>
     <string name="home_rows_order_description">Reihenfolge aller Leisten auf der Startseite festlegen, auch ausgeblendeter Leisten.</string>
     <string name="home_rows_order_move">OK zum Aufnehmen und Verschieben</string>
     <string name="home_rows_order_moving">Mit ↑/↓ verschieben. OK zum Ablegen.</string>
+    <string name="jellyfin_remaining_minutes">Noch %1$d Min.</string>
+    <string name="jellyfin_latest">Zuletzt hinzugefügt</string>
+    <string name="jellyfin_movie_suggestions">Filmempfehlungen</string>
+    <string name="jellyfin_connection_settings">Verbindung verwalten</string>
 </resources>

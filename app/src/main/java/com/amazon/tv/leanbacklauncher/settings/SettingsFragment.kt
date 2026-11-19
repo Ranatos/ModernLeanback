@@ -386,7 +386,6 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         for (source in info.orEmpty()) {
             val pkg = source.packageName ?: continue
-            if (forYou && pkg == Jellyfin.PACKAGE) continue
 
             // Preserve each source's previous state before it can be enabled independently per row.
             val editor = preferences.edit()
@@ -397,7 +396,7 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
             editor.apply()
             val sourceKey = RecommendationRows.sourceKey(forYou, pkg)
             val preference = if (pkg == Jellyfin.PACKAGE)
-                ConfigurableRecommendationPreference(context, ::openJellyfinSettings)
+                ConfigurableRecommendationPreference(context, if (forYou) ::openJellyfinSuggestions else ::openJellyfinSettings)
                 else CheckBoxPreference(context)
             preference.key = sourceKey
             preference.title = source.appTitle
@@ -433,15 +432,35 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         startActivity(Intent(requireContext(), JellyfinSettingsActivity::class.java))
     }
 
+    private fun refreshJellyfinCards() {
+        val app = requireContext().applicationContext
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { LauncherRecommendations(app).refreshJellyfin() }
+    }
+
+    private fun openJellyfinSuggestions() {
+        val context = requireContext()
+        if (Jellyfin.session(context) == null) { openJellyfinSettings(); return }
+        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+        val keys = arrayOf(Jellyfin.LATEST_PREF, Jellyfin.MOVIES_PREF)
+        val values = keys.map { preferences.getBoolean(it, true) }.toBooleanArray()
+        AlertDialog.Builder(context).setTitle("Jellyfin")
+            .setMultiChoiceItems(arrayOf(getString(R.string.jellyfin_latest), getString(R.string.jellyfin_movie_suggestions)), values) { _, index, enabled -> values[index] = enabled }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val editor = preferences.edit()
+                keys.forEachIndexed { index, key -> editor.putBoolean(key, values[index]) }
+                editor.apply()
+                refreshJellyfinCards()
+            }
+            .setNeutralButton(R.string.jellyfin_connection_settings) { _, _ -> openJellyfinSettings() }
+            .setNegativeButton(android.R.string.cancel, null).show()
+    }
+
     private fun changeJellyfinEnabled(enabled: Boolean): Boolean {
         val context = requireContext()
         val session = Jellyfin.session(context)
-        if (session == null) {
-            openJellyfinSettings()
-            return false
-        }
-        Jellyfin.save(context, session.copy(enabled = enabled))
-        if (!enabled) LauncherRecommendations.clearJellyfin(context)
+        if (session == null) { openJellyfinSettings(); return false }
+        // Each row's checkbox controls its own source; disabling resume must not disable For You.
+        if (enabled && !session.enabled) Jellyfin.save(context, session.copy(enabled = true))
         return true
     }
 

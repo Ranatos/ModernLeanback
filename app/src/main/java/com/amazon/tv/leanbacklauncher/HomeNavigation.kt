@@ -31,6 +31,7 @@ internal class HomeNavigation(
     private val appsAdapter = UserAppsAdapter(activity)
     private var loadJob: Job? = null
     private var homeFocus: View? = null
+    private var appsColumns = 1
     private var appMessage = R.string.home_apps_loading
     var showingApps = false
         private set
@@ -41,6 +42,20 @@ internal class HomeNavigation(
             if (!showingApps && home.hasFocus()) homeFocus = focused
         }
         homeButton.isActivated = true
+        home.setOnKeyInterceptListener { event ->
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && home.selectedPosition <= 0) {
+                if (event.action == KeyEvent.ACTION_DOWN) homeButton.requestFocus()
+                true
+            } else false
+        }
+        appsGrid.setOnKeyInterceptListener { event ->
+            val position = appsGrid.selectedPosition
+            val topRow = position >= 0 && position < appsColumns
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && topRow) {
+                if (event.action == KeyEvent.ACTION_DOWN) appsButton.requestFocus()
+                true
+            } else false
+        }
         homeButton.setOnClickListener {
             showHome(restoreFocus = false)
             activity.homeAdapter?.focusFirstRecommendation(home)
@@ -160,7 +175,8 @@ internal class HomeNavigation(
         ) * size / 100
         val spacing = resources.getDimensionPixelSize(R.dimen.home_app_grid_spacing)
         val available = appsGrid.width - appsGrid.paddingLeft - appsGrid.paddingRight
-        appsGrid.setNumColumns(((available + spacing) / (width + spacing)).coerceAtLeast(1))
+        appsColumns = ((available + spacing) / (width + spacing)).coerceAtLeast(1)
+        appsGrid.setNumColumns(appsColumns)
     }
 
     private fun focusContent() {

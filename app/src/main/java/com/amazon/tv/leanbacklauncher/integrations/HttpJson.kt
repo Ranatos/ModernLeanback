@@ -29,7 +29,10 @@ internal fun httpJson(
         val status = connection.responseCode
         if (status !in 200..299) throw HttpStatus(status)
         if (status == 204) return JSONObject()
-        return connection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        return connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+            val text = it.readText()
+            if (text.trimStart().startsWith("[")) JSONObject().put("Items", org.json.JSONArray(text)) else JSONObject(text)
+        }
     } finally {
         connection.disconnect()
     }

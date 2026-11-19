@@ -271,7 +271,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
             mSourceNameView!!.visibility = View.GONE
             mTitleView!!.visibility = View.VISIBLE
             mTitleView.alpha = 1.0f
-            mContentView!!.visibility = View.VISIBLE
+            mContentView!!.visibility = if (mContentView.text.isNullOrBlank()) GONE else VISIBLE
             mContentView.alpha = 1.0f
         } else {
             mSourceNameView!!.visibility = View.GONE
@@ -292,7 +292,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
             }
             mSourceNameView!!.visibility = GONE
             mTitleView!!.visibility = VISIBLE
-            mContentView!!.visibility = VISIBLE
+            mContentView!!.visibility = if (mContentView.text.isNullOrBlank()) GONE else VISIBLE
             if (mInfoAreaExpandedHeight == 0) {
                 measureExpandedInfoArea(calculateCardWidth())
             }
@@ -414,20 +414,14 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     private fun measureExpandedInfoArea(width: Int) {
-        mTitleView!!.measure(
-            MeasureSpec.makeMeasureSpec(
-                ((width - mInfoAreaPaddingEnd - mInfoAreaPaddingStart).toFloat() * mScaleFactor).toInt(),
-                MeasureSpec.EXACTLY
-            ), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        )
-        mContentView!!.measure(
-            MeasureSpec.makeMeasureSpec(
-                ((width - mInfoAreaPaddingEnd - mInfoAreaPaddingStart - mBadgeSize - mGapBetweenSourceNameAndBadge).toFloat() * mScaleFactor).toInt(),
-                MeasureSpec.EXACTLY
-            ), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-        )
-        mInfoAreaExpandedHeight =
-            (mInfoAreaPaddingTop.toFloat() + mTitleView.measuredHeight.toFloat() / mScaleFactor + mContentView.measuredHeight.toFloat() / mScaleFactor + mInfoAreaPaddingBottom.toFloat()).toInt()
+        val iconSpace = if (mBadgeIcon != null) mBadgeSize + mGapBetweenSourceNameAndBadge else 0
+        val textWidth = ((width - mInfoAreaPaddingStart - mInfoAreaPaddingEnd - iconSpace) * mScaleFactor).toInt().coerceAtLeast(1)
+        mTitleView!!.measure(MeasureSpec.makeMeasureSpec(textWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        mContentView!!.measure(MeasureSpec.makeMeasureSpec(textWidth, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(0, if (mContentView.text.isNullOrBlank()) MeasureSpec.EXACTLY else MeasureSpec.UNSPECIFIED))
+        val textHeight = (mTitleView.measuredHeight + mContentView.measuredHeight) / mScaleFactor
+        mInfoAreaExpandedHeight = (mInfoAreaPaddingTop + maxOf(textHeight, if (mBadgeIcon != null) mBadgeSize / mScaleFactor else 0f) + mInfoAreaPaddingBottom).toInt()
     }
 
     protected fun layoutMainImage(width: Int) {
@@ -456,41 +450,26 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
     }
 
     protected fun layoutBadgeIcon(width: Int, height: Int, isLayoutRtl: Boolean) {
-        if (mBadgeIcon != null) {
-            val scaledBadgeSize = mBadgeSize.toFloat() / mScaleFactor
-            val badgeBottom = height.toFloat() - mBadgeMarginBottom.toFloat() / mScaleFactor
-            if (isLayoutRtl) {
-                mBadgeIconCollapsedBounds[mInfoAreaPaddingEnd.toFloat(), mInfoAreaTop.toFloat(), (mInfoAreaPaddingEnd + mBadgeSize).toFloat()] =
-                    (mInfoAreaTop + mInfoAreaCollapsedHeight).toFloat()
-                val badgeLeft = mInfoAreaPaddingEnd.toFloat() / mScaleFactor
-                mBadgeIconExpandedBounds[badgeLeft, badgeBottom - scaledBadgeSize, badgeLeft + scaledBadgeSize] =
-                    badgeBottom
-            } else {
-                mBadgeIconCollapsedBounds[(width - mInfoAreaPaddingEnd - mBadgeSize).toFloat(), mInfoAreaTop.toFloat(), (width - mInfoAreaPaddingEnd).toFloat()] =
-                    (mInfoAreaTop + mInfoAreaCollapsedHeight).toFloat()
-                val badgeRight = width.toFloat() - mInfoAreaPaddingEnd.toFloat() / mScaleFactor
-                mBadgeIconExpandedBounds[badgeRight - scaledBadgeSize, badgeBottom - scaledBadgeSize, badgeRight] =
-                    badgeBottom
-            }
-            interpolateBadgeIconLayout()
-        }
+        if (mBadgeIcon == null) return
+        val size = mBadgeSize / mScaleFactor
+        val start = mInfoAreaPaddingStart / mScaleFactor
+        val left = if (isLayoutRtl) width - start - size else start
+        val top = mInfoAreaTop + mInfoAreaPaddingTop / mScaleFactor
+        mBadgeIconExpandedBounds.set(left, top, left + size, top + size)
+        mBadgeIconCollapsedBounds.set(mBadgeIconExpandedBounds)
+        interpolateBadgeIconLayout()
     }
 
     protected fun layoutExpandedInfoArea(width: Int, isLayoutRtl: Boolean) {
-        if (mTitleView != null && mTitleView.visibility == 0) {
-            val start = (mInfoAreaPaddingStart.toFloat() * mScaleFactor).toInt()
-            val titleTop =
-                (mInfoAreaTop.toFloat() + mInfoAreaPaddingTop.toFloat() * mScaleFactor).toInt()
-            val scaledWidth = (width.toFloat() * mScaleFactor).toInt()
-            layoutChild(mTitleView, start, titleTop, scaledWidth, isLayoutRtl)
-            scaleExpandedInfoAreaView(mTitleView)
-            layoutChild(
-                mContentView,
-                start,
-                titleTop + mTitleView.measuredHeight,
-                scaledWidth,
-                isLayoutRtl
-            )
+        if (mTitleView?.visibility != VISIBLE) return
+        val iconSpace = if (mBadgeIcon != null) mBadgeSize + mGapBetweenSourceNameAndBadge else 0
+        val start = ((mInfoAreaPaddingStart + iconSpace) * mScaleFactor).toInt()
+        val titleTop = (mInfoAreaTop + mInfoAreaPaddingTop * mScaleFactor).toInt()
+        val scaledWidth = (width * mScaleFactor).toInt()
+        layoutChild(mTitleView, start, titleTop, scaledWidth, isLayoutRtl)
+        scaleExpandedInfoAreaView(mTitleView)
+        if (mContentView?.visibility == VISIBLE) {
+            layoutChild(mContentView, start, titleTop + mTitleView!!.measuredHeight, scaledWidth, isLayoutRtl)
             scaleExpandedInfoAreaView(mContentView)
         }
     }
