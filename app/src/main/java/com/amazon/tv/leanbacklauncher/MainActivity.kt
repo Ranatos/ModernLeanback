@@ -731,9 +731,15 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         weatherView.visibility = View.VISIBLE
     }
 
+    internal fun restoreDefaultBackground() {
+        wallpaperView?.onBackgroundImageChanged(null, null)
+    }
+
     private fun refreshRecommendationBackground() {
         val focusedRow = mListView?.focusedChild?.findViewById<View>(R.id.list) as? NotificationRowView
-        (focusedRow ?: mNotificationsView)?.refreshSelectedBackground()
+        if (focusedRow?.hasFocus() == true) focusedRow.refreshSelectedBackground()
+        else if (homeNavigation != null) restoreDefaultBackground()
+        else mNotificationsView?.refreshSelectedBackground()
     }
 
     private fun setShyMode(shy: Boolean, changeWallpaper: Boolean): Boolean {

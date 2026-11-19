@@ -40,6 +40,10 @@ internal class HomeNavigation(
     init {
         header.visibility = View.VISIBLE
         header.viewTreeObserver.addOnGlobalFocusChangeListener { _, focused ->
+            if (focused != null) {
+                val card = focused as? com.amazon.tv.leanbacklauncher.notifications.RecView
+                if (card?.wallpaperUri.isNullOrBlank()) activity.restoreDefaultBackground()
+            }
             if (!showingApps && home.hasFocus() && isContentCard(focused)) {
                 homeFocus = focused
                 pendingContentFocus = false

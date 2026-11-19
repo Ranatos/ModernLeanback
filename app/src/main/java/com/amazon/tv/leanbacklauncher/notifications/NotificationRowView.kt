@@ -106,41 +106,20 @@ class NotificationRowView @JvmOverloads constructor(
     }
 
     private fun updateLauncherBackground(type: Int) {
-        // Loading/activating a row does not mean the user has selected a card.
-        if (!hasFocus()) return
-        var backgroundUri: String? = null
-        var signature: String? = null
-        if (visibility == View.VISIBLE || mNotificationListener == null) {
-            val rowActive = isRowActive
-            if (mNotificationListener != null && (rowActive || type == 1) && adapter != null && adapter!!.itemCount > 0) {
-                val holder = findViewHolderForLayoutPosition(selectedPosition)
-                if (holder != null) {
-                    val child = (focusedChild as? RecView) ?: holder.itemView
-                    if (child is RecView) {
-                        backgroundUri = child.wallpaperUri
-                        signature = child.signature
-                    }
-                }
-            }
-            if (type == 2) {
-                mLastReportedBackground = backgroundUri
-                return
-            } else if (type == 1 || mLastReportedBackground != backgroundUri) {
-                mLastReportedBackground = backgroundUri
-                if ((rowActive || mLastReportedBackground != null) && mNotificationListener != null) {
-                    mNotificationListener?.onBackgroundImageChanged(mLastReportedBackground, signature)
-                    return
-                }
-                return
-            } else if (mLastReportedBackground == null && backgroundUri == null && rowActive && mNotificationListener != null) {
-                mNotificationListener?.onBackgroundImageChanged(null, signature)
-                return
-            } else {
-                return
-            }
+        // Only actual card focus may select artwork; null explicitly restores the user's base.
+        if (!hasFocus() || mNotificationListener == null) return
+        val card = (focusedChild as? RecView)
+            ?: findViewHolderForLayoutPosition(selectedPosition)?.itemView as? RecView
+        val uri = card?.wallpaperUri?.takeIf { it.isNotBlank() }
+        val signature = if (uri != null) card?.signature else null
+        if (type == 2) {
+            mLastReportedBackground = uri
+            return
         }
-        mLastReportedBackground = null
-        mNotificationListener?.onBackgroundImageChanged(null, null)
+        if (type == 1 || mLastReportedBackground != uri || uri == null) {
+            mLastReportedBackground = uri
+            mNotificationListener?.onBackgroundImageChanged(uri, signature)
+        }
     }
 
     init {
