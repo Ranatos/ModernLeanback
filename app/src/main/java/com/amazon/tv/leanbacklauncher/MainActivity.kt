@@ -61,6 +61,7 @@ import com.amazon.tv.leanbacklauncher.animation.AnimatorLifecycle.OnAnimationFin
 import com.amazon.tv.leanbacklauncher.animation.EditModeMassFadeAnimator
 import com.amazon.tv.leanbacklauncher.animation.EditModeMassFadeAnimator.EditMode
 import com.amazon.tv.leanbacklauncher.animation.ForwardingAnimatorSet
+import com.amazon.tv.leanbacklauncher.animation.HomeTransitionAnimator
 import com.amazon.tv.leanbacklauncher.animation.LauncherDismissAnimator
 import com.amazon.tv.leanbacklauncher.animation.LauncherLaunchAnimator
 import com.amazon.tv.leanbacklauncher.animation.LauncherPauseAnimator
@@ -801,7 +802,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             return false
         }
         mLaunchAnimation.init(
-            LauncherDismissAnimator(
+            if (homeNavigation != null) HomeTransitionAnimator(homeScene, false) else LauncherDismissAnimator(
                 mListView,
                 mFadeDismissAndSummonAnimations,
                 homeAdapter!!.rowHeaders
@@ -848,12 +849,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 ) {
                     if (!mLaunchAnimation.isScheduled) {
                         resetLauncherState(false)
-                        mLaunchAnimation.init(
-                            MassSlideAnimator.Builder(mListView)
-                                .setDirection(MassSlideAnimator.Direction.SLIDE_IN)
-                                .setFade(mFadeDismissAndSummonAnimations)
-                                .build(), mRefreshHomeAdapter, 32.toByte()
-                        )
+                        initializeHomeEntranceAnimation()
                     }
                 } else if (!dismissLauncher()) {
                     resetLauncherState(true)
@@ -861,12 +857,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             }
         } else if (!mLaunchAnimation.isInitialized && !mLaunchAnimation.isScheduled) {
             resetLauncherState(false)
-            mLaunchAnimation.init(
-                MassSlideAnimator.Builder(mListView)
-                    .setDirection(MassSlideAnimator.Direction.SLIDE_IN)
-                    .setFade(mFadeDismissAndSummonAnimations)
-                    .build(), mRefreshHomeAdapter, 32.toByte()
-            )
+            initializeHomeEntranceAnimation()
         }
     }
 
@@ -984,7 +975,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         if (!mStartingEditMode) {
             if (!mLaunchAnimation.isInitialized) {
                 mLaunchAnimation.init(
-                    LauncherReturnAnimator(
+                    if (homeNavigation != null) HomeTransitionAnimator(homeScene, true) else LauncherReturnAnimator(
                         mListView,
                         mLaunchAnimation.lastKnownEpicenter,
                         homeAdapter!!.rowHeaders,
@@ -1073,7 +1064,11 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
         mUninstallRequested = false
 
-        overridePendingTransition(R.anim.home_fade_in_top, R.anim.home_fade_out_bottom)
+        if (homeNavigation != null) {
+            overridePendingTransition(R.anim.home_window_hold, R.anim.app_close_exit)
+        } else {
+            overridePendingTransition(R.anim.home_fade_in_top, R.anim.home_fade_out_bottom)
+        }
 
         if (!(homeAdapter == null || homeAdapter!!.isUiVisible || mDelayFirstRecommendationsVisible)) {
             homeAdapter?.onUiVisible()
@@ -1107,8 +1102,14 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             )
             mEditModeAnimation.start()
         }
-        mPauseAnimation.init(LauncherPauseAnimator(mListView), null, 0.toByte())
-        mPauseAnimation.start()
+        // An app launch has already faded the whole scene. Do not animate the rows again.
+        if (homeNavigation == null || !mLaunchAnimation.isFinished) {
+            mPauseAnimation.init(
+                if (homeNavigation != null) HomeTransitionAnimator(homeScene, false)
+                else LauncherPauseAnimator(mListView), null, 0.toByte()
+            )
+            mPauseAnimation.start()
+        }
         if (homeAdapter != null && homeAdapter!!.isUiVisible) {
             homeAdapter?.onUiInvisible()
             mDelayFirstRecommendationsVisible = false
@@ -1132,6 +1133,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         setShyMode(shy = false, changeWallpaper = false)
 
         homeAdapter?.sortRowsIfNeeded(false)
+        mPauseAnimation.reset()
         mLaunchAnimation.reset()
         super.onStop()
     }
@@ -1467,7 +1469,9 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 onCompleteCallback.run()
                 return
             }
-            val animation: ForwardingAnimatorSet = if (view is NotificationCardView) {
+            val animation: ForwardingAnimatorSet = if (homeNavigation != null) {
+                HomeTransitionAnimator(homeScene, false)
+            } else if (view is NotificationCardView) {
                 NotificationLaunchAnimator(
                     mListView,
                     view,
@@ -1488,9 +1492,39 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                     mHomeScreenView
                 )
             }
-            mLaunchAnimation.init(animation, onCompleteCallback, 0.toByte())
+            mLaunchAnimation.init(animation, {
+                onCompleteCallback.run()
+                if (homeNavigation != null) {
+                    overridePendingTransition(R.anim.app_open_enter, R.anim.home_window_hold)
+                    // A canceled PendingIntent or rejected app start must not leave Home transparent.
+                    homeScene.postDelayed({
+                        if (hasWindowFocus() && !isFinishing && mLaunchAnimation.isFinished) {
+                            recoverFromFailedLaunch()
+                        }
+                    }, 600)
+                }
+            }, 0.toByte())
             mLaunchAnimation.start()
         }
+    }
+
+    private val homeScene: View get() = findViewById(R.id.home_scene)
+
+    private fun initializeHomeEntranceAnimation() {
+        if (homeNavigation != null) {
+            mLaunchAnimation.init(HomeTransitionAnimator(homeScene, true), mRefreshHomeAdapter, 32.toByte())
+        } else {
+            mLaunchAnimation.init(
+                MassSlideAnimator.Builder(mListView)
+                    .setDirection(MassSlideAnimator.Direction.SLIDE_IN)
+                    .setFade(mFadeDismissAndSummonAnimations)
+                    .build(), mRefreshHomeAdapter, 32.toByte()
+            )
+        }
+    }
+
+    fun recoverFromFailedLaunch() {
+        if (homeNavigation != null) mLaunchAnimation.reset()
     }
 
     val isLaunchAnimationInProgress: Boolean
@@ -1526,6 +1560,8 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                 mListView?.rootView?.viewTreeObserver?.removeOnGlobalLayoutListener(this)
                 if (mLaunchAnimation.isScheduled) {
                     mLaunchAnimation.prime()
+                    // Run with the window transition, not after its completion callback.
+                    if (homeNavigation != null) mLaunchAnimation.start()
                 }
             }
         })

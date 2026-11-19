@@ -30,6 +30,7 @@ abstract class LauncherViewHolder protected constructor(v: View) : RecyclerView.
                 try {
                     performLaunch()
                 } catch (e: LaunchException) {
+                    (mContext as MainActivity).recoverFromFailedLaunch()
                     Log.e("LauncherViewHolder", "Could not perform launch:", e)
                     Toast.makeText(mContext, R.string.failed_launch, Toast.LENGTH_SHORT).show()
                 }
@@ -54,8 +55,7 @@ abstract class LauncherViewHolder protected constructor(v: View) : RecyclerView.
             mContext.startActivity(mLaunchIntent)
             onLaunchSucceeded()
         } catch (t: Throwable) {
-            //  LaunchException launchException = new LaunchException("Failed to launch intent: " + this.mLaunchIntent, t);
-            t.printStackTrace()
+            throw LaunchException("Failed to launch intent: $mLaunchIntent", t)
         }
     }
 

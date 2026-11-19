@@ -256,7 +256,7 @@ public class NotificationsAdapter extends NotificationsServiceAdapter<Notificati
                     onLaunchSucceeded();
                     onNotificationClick(intent);
                 } catch (Throwable t) {
-                    LaunchException launchException = new LaunchException("Could not launch notification intent", t);
+                    throw new LaunchException("Could not launch notification intent", t);
                 }
             } else {
                 throw new LaunchException("No notification intent to launch: " + this.mRecommendation);

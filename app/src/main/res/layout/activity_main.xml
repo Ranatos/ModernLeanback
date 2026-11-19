@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/home_scene"
     android:layout_width="fill_parent"
     android:layout_height="fill_parent"
     android:focusable="false">
@@ -24,40 +25,47 @@
         android:contentDescription="@null"
         android:visibility="gone" />
 
-    <com.amazon.tv.leanbacklauncher.HomeRowsGridView
-        android:id="@id/main_list_view"
-        app:focusOutFront="true"
-        android:layout_width="fill_parent"
-        android:layout_height="fill_parent"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:focusable="true" />
-
-    <androidx.leanback.widget.VerticalGridView
-        android:id="@+id/home_all_apps"
-        app:focusOutFront="true"
-        app:focusOutSideStart="false"
-        app:focusOutSideEnd="false"
+    <com.amazon.tv.leanbacklauncher.ViewportEdgeLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="@dimen/home_navigation_height"
-        android:paddingStart="@dimen/row_padding"
-        android:paddingEnd="@dimen/row_padding"
-        android:paddingTop="12dp"
-        android:paddingBottom="24dp"
-        android:clipToPadding="false"
-        android:visibility="invisible" />
+        android:clipChildren="false"
+        android:clipToPadding="false">
+        <com.amazon.tv.leanbacklauncher.HomeRowsGridView
+            android:id="@id/main_list_view"
+            app:focusOutFront="true"
+            android:layout_width="fill_parent"
+            android:layout_height="fill_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:focusable="true" />
 
-    <TextView
-        android:id="@+id/home_apps_empty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:fontFamily="@font/product_sans"
-        android:text="@string/home_no_user_apps"
-        android:textColor="@color/home_app_label_color"
-        android:textSize="18sp"
-        android:visibility="gone" />
+        <androidx.leanback.widget.VerticalGridView
+            android:id="@+id/home_all_apps"
+            app:focusOutFront="true"
+            app:focusOutSideStart="false"
+            app:focusOutSideEnd="false"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_marginTop="@dimen/home_navigation_height"
+            android:paddingStart="@dimen/row_padding"
+            android:paddingEnd="@dimen/row_padding"
+            android:paddingTop="12dp"
+            android:paddingBottom="24dp"
+            android:clipToPadding="false"
+            android:visibility="invisible" />
+
+        <TextView
+            android:id="@+id/home_apps_empty"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:fontFamily="@font/product_sans"
+            android:text="@string/home_no_user_apps"
+            android:textColor="@color/home_app_label_color"
+            android:textSize="18sp"
+            android:visibility="gone" />
+
+    </com.amazon.tv.leanbacklauncher.ViewportEdgeLayout>
 
     <include
         android:id="@+id/home_navigation_bar"
