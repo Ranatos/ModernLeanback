@@ -45,6 +45,8 @@
         <item>original</item>
     </string-array>
     <dimen name="home_navigation_height">74dp</dimen>
+    <dimen name="home_viewport_fade_top">8dp</dimen>
+    <dimen name="home_viewport_fade_bottom">10dp</dimen>
     <dimen name="home_app_grid_spacing">18dp</dimen>
     <string name="home_no_user_apps">No user apps installed</string>
     <dimen name="home_app_tile_width">86dp</dimen>

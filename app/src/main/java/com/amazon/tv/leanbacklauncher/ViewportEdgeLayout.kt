@@ -19,8 +19,8 @@ class ViewportEdgeLayout @JvmOverloads constructor(
 ) : FrameLayout(context, attrs, defStyle) {
     private val enabled = Util.isAmazonDev(context)
     private val topInset = resources.getDimension(R.dimen.home_navigation_height)
-    private val topBand = 8f * resources.displayMetrics.density
-    private val bottomBand = 10f * resources.displayMetrics.density
+    private val topBand = resources.getDimension(R.dimen.home_viewport_fade_top)
+    private val bottomBand = resources.getDimension(R.dimen.home_viewport_fade_bottom)
     private val maskPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
     private val bounds = RectF()
     private var topMask: LinearGradient? = null
