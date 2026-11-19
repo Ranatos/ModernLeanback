@@ -26,7 +26,12 @@ internal data class LegacyIconAppearance(val scale: Float, val backgroundColor: 
             }
             if (minOf(bitmap.width, bitmap.height) < 0.9f * maxOf(bitmap.width, bitmap.height)) return null
 
-            val bounds = visibleBounds(bitmap)
+            val visible = visibleBounds(bitmap)
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val panel = SolidIconPanel.find(pixels, bitmap.width, bitmap.height,
+                SolidIconPanel.Bounds(visible.left, visible.top, visible.right, visible.bottom))
+            val bounds = panel?.let { Rect(it.left, it.top, it.right, it.bottom) } ?: visible
             val width = bounds.width()
             val height = bounds.height()
             if (width < 8 || height < 8 || minOf(width, height) < 0.9f * maxOf(width, height)) return null
