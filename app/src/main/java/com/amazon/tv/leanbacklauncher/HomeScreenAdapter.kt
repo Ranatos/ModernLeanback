@@ -19,6 +19,7 @@ import androidx.leanback.widget.ViewHolderTask
 import androidx.recyclerview.widget.RecyclerView
 import com.amazon.tv.firetv.leanbacklauncher.apps.AppCategory
 import com.amazon.tv.firetv.leanbacklauncher.apps.FavoritesAdapter
+import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.areFavoritesEnabled
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.areInputsEnabled
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences.areRecommendationsEnabled
@@ -579,6 +580,14 @@ class HomeScreenAdapter(
                 }
             }
 
+            if (modernHome) {
+                val density = res.displayMetrics.density
+                val iconInset = if ((row.adapter as? AppsAdapter)?.usesAppTiles == true)
+                    RowPreferences.getFrameWidth(mMainActivity).coerceIn(density.toInt().coerceAtLeast(1), (3 * density).toInt().coerceAtLeast(1)) + (2 * density).toInt()
+                    else 0
+                val top = (res.getDimensionPixelSize(R.dimen.home_media_row_top) - iconInset).coerceAtLeast(0)
+                list.setPaddingRelative(list.paddingStart, top, list.paddingEnd, list.paddingBottom)
+            }
             val lp = list.layoutParams
             val cardSpacing = res.getDimensionPixelOffset(R.dimen.inter_card_spacing)
 

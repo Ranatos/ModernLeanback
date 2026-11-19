@@ -57,6 +57,8 @@
     <dimen name="home_row_title_size">14sp</dimen>
     <color name="home_row_title_color">#DADCE0</color>
     <dimen name="home_row_heading_top">8dp</dimen>
+    <dimen name="home_heading_margin_top">3dp</dimen>
+    <dimen name="home_heading_margin_bottom">7dp</dimen>
     <dimen name="home_media_row_top">8dp</dimen>
     <color name="home_app_label_color">#ECEFF4</color>
     <color name="home_app_icon_surface">#333640</color>

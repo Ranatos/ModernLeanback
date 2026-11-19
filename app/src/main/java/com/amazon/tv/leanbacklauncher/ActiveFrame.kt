@@ -55,7 +55,9 @@ class ActiveFrame @JvmOverloads constructor(
         mHeaderVisible = true
         descendantFocusability = 262144
         mHeaderHeight = resources.getDimensionPixelSize(R.dimen.header_height)
-        mActiveTextMargin = resources.getDimension(R.dimen.header_text_active_margin_extra)
+        mActiveTextMargin = resources.getDimension(
+            if (com.amazon.tv.leanbacklauncher.util.Util.isAmazonDev(context)) R.dimen.home_heading_margin_bottom
+            else R.dimen.header_text_active_margin_extra)
         mAnimDuration = resources.getInteger(R.integer.item_scale_anim_duration)
         mBottomPadding = resources.getDimensionPixelSize(R.dimen.group_vertical_spacing)
         mRowPadding = resources.getDimension(R.dimen.row_padding)
