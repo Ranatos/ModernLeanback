@@ -28,6 +28,26 @@ internal object Jellyfin {
         val images: List<String>, val lastPlayedAt: Long, val backgroundImages: List<String>,
     )
 
+    fun canonicalItemId(input: String): String? {
+        val hex = input.replace("-", "")
+        if (!hex.matches(Regex("[0-9a-fA-F]{32}"))) return null
+        // Jellyfin's Android TV intents use UUID.toString(), while the HTTP API uses compact IDs.
+        return UUID.fromString(hex.substring(0, 8) + "-" + hex.substring(8, 12) + "-" +
+            hex.substring(12, 16) + "-" + hex.substring(16, 20) + "-" + hex.substring(20)).toString()
+    }
+
+    fun itemIntent(launch: android.content.Intent, itemId: String): android.content.Intent? {
+        val id = canonicalItemId(itemId) ?: return null
+        return android.content.Intent(launch).apply {
+            action = android.content.Intent.ACTION_VIEW
+            data = Uri.parse(id)
+            removeCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            removeCategory(android.content.Intent.CATEGORY_LEANBACK_LAUNCHER)
+            flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("ItemId", id)
+        }
+    }
+
     fun serverAddress(input: String): String? {
         val value = input.trim().trimEnd('/')
         if (value.isBlank()) return null

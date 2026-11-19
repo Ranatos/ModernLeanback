@@ -113,7 +113,7 @@ internal class LauncherRecommendations(context: Context) {
                 notifications.cancel(tag, index)
                 continue
             }
-            val intent = Intent(launch).putExtra("ItemId", title.id)
+            val intent = Jellyfin.itemIntent(launch, title.id) ?: continue
             val action = PendingIntent.getActivity(app, requestBase + index, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val cover = title.images.firstNotNullOfOrNull { image ->
