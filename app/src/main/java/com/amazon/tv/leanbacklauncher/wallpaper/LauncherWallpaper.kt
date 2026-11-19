@@ -35,16 +35,11 @@ class LauncherWallpaper @JvmOverloads constructor(
     private var mInShyMode = true
     private lateinit var mOverlay: AnimatedLayer
     private val mScrollDarkeningAmount: Float
-    private val mScrollDarkeningOffset: Float
-    private var mScrollPosition = 0
     private var mVideoFadeMask: FadeMaskView? = null
     private var mVideoFadeMaskExt: ImageView? = null
     private var mWallpaper: WallpaperImage? = null
     private val mWallpaperInstaller: WallpaperInstaller? = getInstance(context)
     private var mWallpaperReady = false
-    private val mWallpaperScrollScale: Float
-    private val mZoom: Float
-    private val mZoomThreshold: Float
     fun resetBackground() {
         mOverlay.cancelAnimation()
         mOverlay.visibility = GONE
@@ -54,7 +49,7 @@ class LauncherWallpaper @JvmOverloads constructor(
         mDownloader.reset()
         mHasBackgroundImage = false
         updateChildVisibility()
-        updateScrollPosition()
+        updateBackgroundLayout()
     }
 
     var shynessMode: Boolean
@@ -121,42 +116,28 @@ class LauncherWallpaper @JvmOverloads constructor(
     }
 
     override fun onScrollPositionChanged(position: Int, fractionFromTop: Float) {
-        mScrollPosition = position
-        updateScrollPosition()
+        // The wallpaper belongs to the viewport, not the scrolling row collection.
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
         if (changed) {
-            updateScrollPosition()
+            updateBackgroundLayout()
         }
     }
 
-    private fun updateScrollPosition() {
+    private fun updateBackgroundLayout() {
         loadWallpaperIfNeeded()
-        val newPos = Math.round(mScrollPosition.toFloat() / mWallpaperScrollScale)
-        mBackground.y = newPos.toFloat()
-        mOverlay.y = newPos.toFloat()
-        mVideoFadeMask!!.y = newPos.toFloat()
-        if (mWallpaper != null) {
-            mWallpaper!!.y = newPos.toFloat()
-        }
-        val maskExtY = measuredHeight + newPos
-        mFadeMaskExt!!.y = maskExtY.toFloat()
-        mVideoFadeMaskExt!!.y = maskExtY.toFloat()
-        val dimLevel = (1.0f - Math.min(
-            1.0f, Math.abs(mScrollPosition)
-                .toFloat() / mScrollDarkeningOffset
-        )) * mScrollDarkeningAmount
-        val zoomLevel = mZoom * (1.0f - Math.min(
-            1.0f, Math.abs(
-                mScrollPosition
-            )
-                .toFloat() / mZoomThreshold
-        ))
-        mBackground.setZoomLevel(zoomLevel)
-        mOverlay.setZoomLevel(zoomLevel)
-        mDimmer.setActiveLevel(dimLevel)
+        // Keep base artwork, recommendation artwork and its crossfade in the same full-screen frame.
+        mBackground.y = 0f
+        mOverlay.y = 0f
+        mWallpaper?.y = 0f
+        mVideoFadeMask?.y = 0f
+        mFadeMaskExt?.y = measuredHeight.toFloat()
+        mVideoFadeMaskExt?.y = measuredHeight.toFloat()
+        mBackground.setZoomLevel(0f)
+        mOverlay.setZoomLevel(0f)
+        mDimmer.setActiveLevel(mScrollDarkeningAmount)
         mBackground.colorFilter = mDimmer.colorFilter
         mOverlay.colorFilter = mDimmer.colorFilter
         invalidate()
@@ -198,7 +179,7 @@ class LauncherWallpaper @JvmOverloads constructor(
             try {
                 val bitmap = mWallpaperInstaller!!.wallpaperBitmap
                 mWallpaper!!.setImageBitmap(bitmap)
-                mWallpaper!!.layoutParams = LayoutParams(-1, bitmap.height)
+                mWallpaper!!.layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
                 mWallpaperReady = true
             } catch (e: OutOfMemoryError) {
                 Log.e("LauncherWallpaper", "Cannot install wallpaper", e)
@@ -216,18 +197,8 @@ class LauncherWallpaper @JvmOverloads constructor(
             resources.getInteger(R.integer.wallpaper_fetch_timeout),
             this
         )
-        mScrollDarkeningOffset = resources.getDimensionPixelOffset(R.dimen.home_scroll_size_search)
-            .toFloat()
         mScrollDarkeningAmount =
             getResources().getFraction(R.fraction.wallpaper_scroll_darkening_amount, 1, 1)
-        mWallpaperScrollScale =
-            getResources().getFraction(R.fraction.wallpaper_to_launcher_scroll_scale, 1, 1)
-        mZoom = getResources().getFraction(R.fraction.wallpaper_zoom_amount, 1, 1)
-        mZoomThreshold = mScrollDarkeningOffset / getResources().getFraction(
-            R.fraction.wallpaper_zoom_to_darkening_scale,
-            1,
-            1
-        )
         mDimmer = ColorFilterDimmer.create(
             ColorFilterCache.getColorFilterCache(
                 ContextCompat.getColor(

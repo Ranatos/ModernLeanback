@@ -3,7 +3,6 @@ package com.amazon.tv.leanbacklauncher.wallpaper
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
-import android.widget.ImageView
 
 open class WallpaperImage @JvmOverloads constructor(
     context: Context,
@@ -23,26 +22,24 @@ open class WallpaperImage @JvmOverloads constructor(
         invalidate()
     }
 
+    override fun setImageDrawable(drawable: Drawable?) {
+        super.setImageDrawable(drawable)
+        setScaleMatrix(drawable)
+    }
+
     private fun setScaleMatrix(drawable: Drawable?) {
-        if (drawable != null) {
-            val scale: Float
-            val dx: Float
-            val matrix = imageMatrix
-            val vwidth = width - paddingLeft - paddingRight
-            val vheight = height - paddingTop - paddingBottom
-            val dwidth = drawable.intrinsicWidth
-            val dheight = drawable.intrinsicHeight
-            if (dwidth * vheight > vwidth * dheight) {
-                scale = vheight.toFloat() / dheight.toFloat() * (mZoom + 1.0f)
-                dx = (vwidth.toFloat() - dwidth.toFloat() * scale) * 0.5f
-            } else {
-                scale = vwidth.toFloat() / dwidth.toFloat() * (mZoom + 1.0f)
-                dx = vwidth.toFloat() * mZoom * 0.5f * -1.0f
-            }
-            val dy = vheight.toFloat() * mZoom * 0.5f * -1.0f
-            matrix.setScale(scale, scale)
-            matrix.postTranslate((dx + 0.5f).toInt().toFloat(), (dy + 0.5f).toInt().toFloat())
-            imageMatrix = matrix
+        if (drawable == null) return
+        val viewWidth = width - paddingLeft - paddingRight
+        val viewHeight = height - paddingTop - paddingBottom
+        val imageWidth = drawable.intrinsicWidth
+        val imageHeight = drawable.intrinsicHeight
+        if (viewWidth <= 0 || viewHeight <= 0 || imageWidth <= 0 || imageHeight <= 0) return
+        val scale = maxOf(viewWidth.toFloat() / imageWidth, viewHeight.toFloat() / imageHeight) * (1f + mZoom)
+        val dx = (viewWidth - imageWidth * scale) * 0.5f
+        val dy = (viewHeight - imageHeight * scale) * 0.5f
+        imageMatrix = imageMatrix.apply {
+            setScale(scale, scale)
+            postTranslate(dx, dy)
         }
     }
 }
