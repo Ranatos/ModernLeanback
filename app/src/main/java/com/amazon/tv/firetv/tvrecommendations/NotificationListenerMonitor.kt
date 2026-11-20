@@ -122,7 +122,7 @@ class NotificationListenerMonitor : Service() {
             reconnectHandler.post(reconnect)
         }
         val channelId = NotificationsServiceV4::class.qualifiedName.toString()
-        val channelName = "LeanbackOnFire"
+        val channelName = getString(R.string.app_name)
         val notificationId = 1111
         val requestCode = 0
 
