@@ -1,7 +1,9 @@
 package com.amazon.tv.leanbacklauncher.util
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.text.Spanned
 import androidx.core.content.FileProvider
 import androidx.core.text.HtmlCompat
@@ -12,192 +14,110 @@ import com.amazon.tv.leanbacklauncher.util.model.Release
 import com.amazon.tv.leanbacklauncher.util.model.Releases
 import com.google.gson.Gson
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
 import java.net.URL
-import java.nio.charset.Charset
 import javax.net.ssl.HttpsURLConnection
 
 object Updater {
-    private const val RELEASE_LINK =
-        "https://api.github.com/repos/tsynik/LeanbackLauncher/releases"
-    private var releases: Releases? = null
-    private var newVersion: Release? = null
-
-    fun check(): Boolean {
-        try {
-            val url = URL(RELEASE_LINK)
-            val conn = url.openConnection() as HttpsURLConnection?
-            conn?.connect()
-            val body =
-                conn?.inputStream?.bufferedReader(Charset.defaultCharset())?.readText()
-                    ?: return false
-            val gson = Gson()
-            releases = gson.fromJson(body, Releases::class.java)
-            releases?.let {
-                it.forEach { rel ->
-                    val majorVersionDouble: Double = try {
-                        rel.tag_name.replace("v", "").substringBefore(".").toDouble()
-                    } catch (npe: NumberFormatException) {
-                        0.0
-                    }
-                    val lastVersionDouble: Double = try {
-                        rel.tag_name.replace("v", "").substringAfter(".").toDouble()
-                    } catch (npe: NumberFormatException) {
-                        0.0
-                    }
-                    val majorCurrVersionDouble: Double = try {
-                        BuildConfig.VERSION_NAME.substringBefore(".").toDouble()
-                    } catch (npe: NumberFormatException) {
-                        0.0
-                    }
-                    val currVersionDouble: Double = try {
-                        BuildConfig.VERSION_NAME.substringAfter(".").toDouble()
-                    } catch (npe: NumberFormatException) {
-                        0.0
-                    }
-                    if (majorVersionDouble >= majorCurrVersionDouble && lastVersionDouble > currVersionDouble) {
-                        newVersion = rel
-                        return true
-                    }
-                }
-            }
-            return false
-        } catch (e: Exception) {
-            e.printStackTrace()
-            return false
-        }
-    }
-
-    fun getVersion(): String {
-        if (newVersion == null)
-            check()
-        return newVersion?.tag_name?.replace("v", "") ?: ""
-    }
-
-    fun getOverview(): Spanned {
-        var ret = ""
-
-        releases?.forEach { rel ->
-            val majorVersionDouble: Double = try {
-                rel.tag_name.replace("v", "").substringBefore(".").toDouble()
-            } catch (npe: NumberFormatException) {
-                0.0
-            }
-            val lastVersionDouble: Double = try {
-                rel.tag_name.replace("v", "").substringAfter(".").toDouble()
-            } catch (npe: NumberFormatException) {
-                0.0
-            }
-            val majorCurrVersionDouble: Double = try {
-                BuildConfig.VERSION_NAME.substringBefore(".").toDouble()
-            } catch (npe: NumberFormatException) {
-                0.0
-            }
-            val currVersionDouble: Double = try {
-                BuildConfig.VERSION_NAME.substringAfter(".").toDouble()
-            } catch (npe: NumberFormatException) {
-                0.0
-            }
-            if (majorVersionDouble >= majorCurrVersionDouble && lastVersionDouble > currVersionDouble) {
-                ret += "<font color='white'><b>${rel.tag_name}</b></font> <br>"
-                ret += "<i>${rel.body.replace("\r\n", "<br/>")}</i><br/><br/>"
-            } else {
-                ret += "${rel.tag_name}<br>"
-                ret += "<i>${rel.body.replace("\r\n", "<br/>")}</i><br/><br/>"
-            }
-        }
-        return HtmlCompat.fromHtml(ret.trim(), HtmlCompat.FROM_HTML_MODE_LEGACY)
-    }
-
+    @Volatile private var newVersion: Release? = null
     private val download = Any()
 
-    private fun downloadApk(file: File, onProgress: ((prc: Int) -> Unit)?) {
-        synchronized(download) {
-            newVersion?.let { rel ->
-                if (file.exists())
-                    file.delete()
-                var link = ""
-                for (asset in rel.assets) {
-                    link = asset.browser_download_url
-                }
-                if (link.isNotEmpty()) {
-                    try {
-                        val url = URL(link)
-                        val conn = url.openConnection() as HttpsURLConnection?
-                        conn?.connect()
-                        conn?.inputStream.use { input ->
-                            FileOutputStream(file).use { fileOut ->
-                                val contentLength = conn?.contentLength ?: 0
-                                if (onProgress == null)
-                                    input?.copyTo(fileOut)
-                                else {
-                                    val buffer = ByteArray(65535)
-                                    val length = contentLength + 1
-                                    var offset: Long = 0
-                                    while (true) {
-                                        val read = input?.read(buffer) ?: 0
-                                        offset += read
-                                        val prc = (offset * 100 / length).toInt()
-                                        onProgress(prc)
-                                        if (read <= 0)
-                                            break
-                                        fileOut.write(buffer, 0, read)
-                                    }
-                                    fileOut.flush()
-                                }
-                                fileOut.flush()
-                                fileOut.close()
-                            }
-                        }
-                        conn?.disconnect()
-                    } catch (e: Exception) {
-                    }
-                }
-            }
+    @Synchronized
+    fun check(): Boolean {
+        newVersion = null
+        val connection = URL(UpdateReleasePolicy.API_URL).openConnection() as HttpsURLConnection
+        return try {
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("User-Agent", "ModernLeanback/${BuildConfig.VERSION_NAME}")
+            if (connection.responseCode != HttpsURLConnection.HTTP_OK) return false
+            val releases = connection.inputStream.bufferedReader(Charsets.UTF_8).use {
+                Gson().fromJson(it, Releases::class.java)
+            } ?: return false
+            newVersion = UpdateReleasePolicy.latest(releases, BuildConfig.VERSION_NAME)
+            newVersion != null
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection.disconnect()
         }
     }
 
-    fun installNewVersion(onProgress: ((prc: Int) -> Unit)?) {
-        val ctx = LauncherApp.context
-        if (newVersion == null && !check())
-            return
+    fun getVersion(): String = newVersion?.tag_name?.removePrefix("v").orEmpty()
 
-        newVersion?.let {
-            val destination = File(
-                ctx.getExternalFilesDir(null),
-                "LeanbackOnFire.apk"
-            ).apply {
-                mkdirs()
-                deleteOnExit()
+    fun getOverview(): Spanned = HtmlCompat.fromHtml(
+        android.text.TextUtils.htmlEncode(newVersion?.body.orEmpty()).replace("\n", "<br>"),
+        HtmlCompat.FROM_HTML_MODE_LEGACY
+    )
+
+    private fun downloadApk(release: Release, file: File, onProgress: ((Int) -> Unit)?) {
+        val asset = release.assets.firstOrNull {
+            UpdateReleasePolicy.isApk(release.tag_name, it.name, it.browser_download_url)
+        } ?: throw IOException("No compatible Modern Leanback APK in this release")
+        val connection = URL(asset.browser_download_url).openConnection() as HttpsURLConnection
+        try {
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 60_000
+            if (connection.responseCode != HttpsURLConnection.HTTP_OK) throw IOException("APK download failed")
+            var total = 0L
+            connection.inputStream.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        total += count
+                        if (asset.size > 0) onProgress?.invoke((total * 100 / asset.size).toInt().coerceIn(0, 100))
+                    }
+                }
             }
-
-            downloadApk(destination, onProgress)
-
-            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N) {
-                val uri = Uri.fromFile(destination)
-                val install = Intent(Intent.ACTION_VIEW)
-                install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                install.setDataAndType(uri, "application/vnd.android.package-archive")
-                if (install.resolveActivity(ctx.packageManager) != null)
-                    LauncherApp.context.startActivity(install)
-                else
-                    LauncherApp.toast(R.string.error_app_not_found)
-            } else {
-                val fileUri =
-                    FileProvider.getUriForFile(
-                        ctx,
-                        BuildConfig.APPLICATION_ID + ".fileProvider",
-                        destination
-                    )
-                val install = Intent(Intent.ACTION_VIEW, fileUri)
-                install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                install.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (install.resolveActivity(ctx.packageManager) != null)
-                    ctx.startActivity(install)
-                else
-                    LauncherApp.toast(R.string.error_app_not_found)
-            }
+            if (total == 0L || (asset.size > 0 && total != asset.size.toLong())) throw IOException("Incomplete APK download")
+            onProgress?.invoke(100)
+        } catch (error: Exception) {
+            file.delete()
+            throw error
+        } finally {
+            connection.disconnect()
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyDownloadedApk(file: File) {
+        val manager = LauncherApp.context.packageManager
+        val archive = manager.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNATURES)
+            ?: throw IOException("Downloaded file is not an APK")
+        if (archive.packageName != BuildConfig.APPLICATION_ID || archive.versionCode <= BuildConfig.VERSION_CODE)
+            throw IOException("Release APK does not match this app or has no newer versionCode")
+        val installed = manager.getPackageInfo(BuildConfig.APPLICATION_ID, PackageManager.GET_SIGNATURES)
+        val currentSigners = installed.signatures.orEmpty().map { it.toCharsString() }.toSet()
+        val newSigners = archive.signatures.orEmpty().map { it.toCharsString() }.toSet()
+        if (currentSigners.isEmpty() || currentSigners != newSigners)
+            throw IOException("Release uses a different signing key. A debug installation cannot update to a release-signed APK.")
+    }
+
+    fun installNewVersion(onProgress: ((Int) -> Unit)?) = synchronized(download) {
+        if (newVersion == null && !check()) return@synchronized
+        val release = newVersion ?: return@synchronized
+        val context = LauncherApp.context
+        val directory = context.getExternalFilesDir(null) ?: context.filesDir
+        directory.mkdirs()
+        val destination = File(directory, "ModernLeanback-update.apk")
+        downloadApk(release, destination, onProgress)
+        try {
+            verifyDownloadedApk(destination)
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+        val uri = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) Uri.fromFile(destination)
+            else FileProvider.getUriForFile(context, "${BuildConfig.APPLICATION_ID}.fileProvider", destination)
+        val install = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (install.resolveActivity(context.packageManager) != null) context.startActivity(install)
+        else LauncherApp.toast(R.string.error_app_not_found)
     }
 }

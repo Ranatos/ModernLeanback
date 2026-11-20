@@ -33,7 +33,7 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Build debug APK
-        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleDebug
+        run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testDebugUnitTest :app:assembleDebug
       - name: Check packaging guards
         run: python3 scripts/test_collect_apk.py
       - name: Collect APK and checksum
