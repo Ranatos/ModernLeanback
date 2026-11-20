@@ -41,7 +41,7 @@ The APK's minimum is Android 5.1 / API 22. Other devices are untested; the moder
 
 ## Installation
 
-Download the APK from [Releases](https://github.com/Ranatos/ModernLeanback/releases). For the device-specific Fire OS setup and Home-button replacement, see the [Mantis installer fork](https://github.com/Ranatos/firetv-mantis-standalone), based on [Delitants/firetv-mantis-standalone](https://github.com/Delitants/firetv-mantis-standalone). Follow that project's exact model/firmware requirements; installing the launcher APK alone does not replace Amazon Home.
+Download the APK from [Releases](https://github.com/Ranatos/ModernLeanback/releases). For the device-specific Fire OS setup and Home-button replacement, see the [Mantis Scripts](https://github.com/Ranatos/firetv-mantis-standalone), based on [Delitants/firetv-mantis-standalone](https://github.com/Delitants/firetv-mantis-standalone). Follow that project's exact model/firmware requirements; installing the launcher APK alone does not replace Amazon Home.
 
 For notification recommendations on Fire OS, grant notification access in device settings, or enable the launcher's automatic listener setup through ADB:
 
