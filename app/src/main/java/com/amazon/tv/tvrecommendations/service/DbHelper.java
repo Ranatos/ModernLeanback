@@ -389,7 +389,7 @@ public class DbHelper extends SQLiteOpenHelper {
         if (this.mMigrationEnabled) {
             try {
                 ContentResolver contentResolver = null;
-                this.mContext.getPackageManager().getPackageInfo("com.amazon.tv.leanbacklauncher", 0);
+                this.mContext.getPackageManager().getPackageInfo(this.mContext.getPackageName(), 0);
                 z = false;
                 InputStream stream = null;
                 try {

@@ -26,8 +26,8 @@
     <string name="app_info_rem_favorites">Удалить из Избранного</string>
     <string name="app_info_settings">Открыть панель управления</string>
     <string name="app_info_unhide_app">Показать на главном экране</string>
-    <string name="app_label">Главный экран</string>
-    <string name="app_name">LeanbackOnFire</string>
+    <string name="app_label">Modern Leanback</string>
+    <string name="app_name">Modern Leanback</string>
     <string name="app_releases">Все версии доступны на</string>
     <string name="apps_order_pref_label">Автоматически сортировать по времени последнего использования</string>
     <string name="banners_frame_color_desc">Эти значения так же могут использоваться для задания цвета: #RRGGBB, red, blue, green, black, white, gray, cyan, magenta, yellow, lightgray, darkgray, grey, lightgrey, darkgrey, aqua, fuchsia, lime, maroon, navy, olive, purple, silver, teal.</string>

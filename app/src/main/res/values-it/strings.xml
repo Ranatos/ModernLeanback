@@ -19,8 +19,8 @@
     <string name="abc_shareactionprovider_share_with">Condividi con</string>
     <string name="abc_shareactionprovider_share_with_application">Condividi con %s</string>
     <string name="abc_toolbar_collapse_description">Comprimi</string>
-    <string name="app_label">Schermata Home</string>
-    <string name="app_name">Avvio applicazioni Leanback</string>
+    <string name="app_label">Modern Leanback</string>
+    <string name="app_name">Modern Leanback</string>
     <string name="apps_order_pref_label">"Ordina automaticamente in base all'utilizzo recente"</string>
     <string name="category_label_apps">App</string>
     <string name="category_label_games">Giochi</string>

@@ -386,6 +386,8 @@ class RecommendationsPreferenceFragment : LeanbackPreferenceFragmentCompat(),
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         for (source in info.orEmpty()) {
             val pkg = source.packageName ?: continue
+            // Prime's supplied suggestions do not expose a reliable resume feed on Fire OS 6.
+            if (!forYou && pkg in RecommendationRows.primePackages) continue
 
             // Preserve each source's previous state before it can be enabled independently per row.
             val editor = preferences.edit()

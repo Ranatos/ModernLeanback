@@ -19,8 +19,8 @@
     <string name="abc_shareactionprovider_share_with">Partager avec</string>
     <string name="abc_shareactionprovider_share_with_application">Partager avec %s</string>
     <string name="abc_toolbar_collapse_description">Réduire</string>
-    <string name="app_label">"Écran d'accueil"</string>
-    <string name="app_name">Lanceur Leanback</string>
+    <string name="app_label">Modern Leanback</string>
+    <string name="app_name">Modern Leanback</string>
     <string name="apps_order_pref_label">Trier automatiquement en fonction de la dernière utilisation</string>
     <string name="category_label_apps">Applications</string>
     <string name="category_label_games">Jeux</string>

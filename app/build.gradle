@@ -20,15 +20,15 @@ android {
         jvmTarget = "11"
     }
     defaultConfig {
-        applicationId "com.amazon.tv.leanbacklauncher"
+        applicationId "org.modernleanback.launcher"
         minSdkVersion 22
         //noinspection ExpiredTargetSdkVersion,OldTargetApi
         targetSdkVersion 29
-        versionCode 118
-        versionName "2.18"
+        versionCode 1
+        versionName "1.0"
         vectorDrawables.useSupportLibrary = true
         resourceConfigurations += ['en', 'ru', 'uk', 'it', 'fr', 'es', 'de', 'pl', 'zh-rCN']
-        setProperty("archivesBaseName", "LeanbackOnFire_v" + versionName)
+        setProperty("archivesBaseName", "ModernLeanback_v" + versionName)
     }
     packagingOptions {
         resources.excludes += "DebugProbesKt.bin"

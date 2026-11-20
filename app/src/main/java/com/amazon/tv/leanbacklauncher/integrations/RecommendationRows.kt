@@ -40,6 +40,8 @@ internal object RecommendationRows {
         if (!PreferenceManager.getDefaultSharedPreferences(context).getBoolean(sourceKey(forYou, source), true)) {
             return false
         }
+        // Prime resume is deliberately hidden for this release; discovery remains available.
+        if (!forYou && source in primePackages && rec.group != LauncherRecommendations.NOW_GROUP) return false
         val continuing = when {
             rec.sourcePackageName != null && rec.group == LauncherRecommendations.NOW_GROUP -> true
             rec.sourcePackageName == Jellyfin.PACKAGE -> rec.group.orEmpty().startsWith("jellyfin.resume.")

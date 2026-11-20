@@ -19,8 +19,8 @@
     <string name="abc_shareactionprovider_share_with">Freigeben für</string>
     <string name="abc_shareactionprovider_share_with_application">Freigeben für %s</string>
     <string name="abc_toolbar_collapse_description">Minimieren</string>
-    <string name="app_label">Startbildschirm</string>
-    <string name="app_name">Leanback-Übersicht</string>
+    <string name="app_label">Modern Leanback</string>
+    <string name="app_name">Modern Leanback</string>
     <string name="apps_order_pref_label">Automatisch nach aktueller Verwendung sortieren</string>
     <string name="category_label_apps">Apps</string>
     <string name="category_label_games">Spiele</string>
