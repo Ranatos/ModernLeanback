@@ -10,6 +10,8 @@ Do not use the machine's standard Android debug key for public releases, and do 
 
 Official references: [Android app signing](https://developer.android.com/studio/publish/app-signing) and [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
+Before the first run, set `modern` as the default branch in the GitHub repository settings. If GitHub has disabled Actions for the fork, enable the workflows in the Actions tab. The manual debug-build button is available once the workflow is on the default branch.
+
 ## 1. Generate the key locally
 
 Example for macOS/Linux with a JDK installed:
