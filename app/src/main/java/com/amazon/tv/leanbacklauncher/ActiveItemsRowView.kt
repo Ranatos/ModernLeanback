@@ -93,11 +93,10 @@ open class ActiveItemsRowView @JvmOverloads constructor(
 
     override fun dispatchDraw(canvas: android.graphics.Canvas) {
         val outgoing = carouselSnapshot
-        val incoming = carouselIncoming
         if (outgoing == null) { super.dispatchDraw(canvas); return }
-        if (carouselWaiting || incoming == null) { canvas.drawBitmap(outgoing, 0f, 0f, null); return }
+        if (carouselWaiting) { canvas.drawBitmap(outgoing, 0f, 0f, null); return }
 
-        // Both frames use one offset and one clock. No live focus/layout animation participates.
+        // Both sides use one offset and one clock; focus and layout remain frozen.
         val seam = carouselSeam + carouselOffset
         val saved = canvas.save()
         canvas.clipRect(carouselClipLeft, -height.toFloat(), carouselClipRight, height * 2f)
@@ -109,7 +108,10 @@ open class ActiveItemsRowView @JvmOverloads constructor(
         val newLayer = canvas.save()
         if (carouselDistance > 0) canvas.clipRect(seam, -height.toFloat(), carouselClipRight, height * 2f)
         else canvas.clipRect(carouselClipLeft, -height.toFloat(), seam, height * 2f)
-        canvas.drawBitmap(incoming, carouselOffset, 0f, null)
+        canvas.translate(carouselOffset, 0f)
+        // Render the actual incoming cards throughout the transition. Software snapshots can
+        // rasterize focus outlines/images differently and visibly resize at the final handoff.
+        super.dispatchDraw(canvas)
         canvas.restoreToCount(newLayer)
         canvas.restoreToCount(saved)
     }
@@ -146,7 +148,6 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                     val card = viewHolder.itemView
                     setCarouselAnimations(this@ActiveItemsRowView, false)
                     val newBounds = visibleCardBounds(card)
-                    carouselIncoming = carouselFrame()
                     val gap = resources.getDimensionPixelSize(R.dimen.inter_card_spacing)
                     val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
                     carouselDistance = if (rightward) oldBounds.right + gap - newBounds.left
