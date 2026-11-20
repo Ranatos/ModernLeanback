@@ -62,7 +62,7 @@
             android:layout_height="@dimen/widget_clock_height"
             android:layout_gravity="end|center|top"
             android:focusable="false"
-            android:fontFamily="@font/google_sans_regular"
+            android:fontFamily="@font/google_sans_flex_light"
             android:gravity="end|center"
             android:includeFontPadding="false"
             android:minWidth="@dimen/clock_min_width"
@@ -93,7 +93,7 @@
                 android:layout_gravity="center"
                 android:layout_marginEnd="2dp"
                 android:focusable="false"
-                android:fontFamily="@font/google_sans_regular"
+                android:fontFamily="@font/google_sans_flex_light"
                 android:gravity="center"
                 android:textColor="@color/clock_text_color"
                 android:textSize="24sp" />

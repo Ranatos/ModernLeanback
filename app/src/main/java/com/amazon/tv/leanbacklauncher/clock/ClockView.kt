@@ -62,7 +62,7 @@ class ClockView @JvmOverloads constructor(
     init {
         val fontFamily = this.context.obtainStyledAttributes(attrs, intArrayOf(android.R.attr.fontFamily))
         val face = try {
-            fontFamily.getResourceId(0, R.font.google_sans_regular)
+            fontFamily.getResourceId(0, R.font.google_sans_flex_light)
         } finally {
             fontFamily.recycle()
         }

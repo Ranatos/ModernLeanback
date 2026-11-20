@@ -4,12 +4,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// A local build can run without a Firebase project configuration.
-if (file("google-services.json").isFile()) {
-    apply plugin: "com.google.gms.google-services"
-    apply plugin: "com.google.firebase.crashlytics"
-}
-
 android {
     compileSdk 35
     compileOptions {
@@ -24,8 +18,8 @@ android {
         minSdkVersion 22
         //noinspection ExpiredTargetSdkVersion,OldTargetApi
         targetSdkVersion 29
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName "1.0.1"
         vectorDrawables.useSupportLibrary = true
         resourceConfigurations += ['en', 'ru', 'uk', 'it', 'fr', 'es', 'de', 'pl', 'zh-rCN']
         setProperty("archivesBaseName", "ModernLeanback_v" + versionName)
@@ -73,12 +67,6 @@ dependencies {
     implementation 'com.google.guava:guava:33.4.8-jre'
     implementation 'com.google.code.gson:gson:2.13.1'
     implementation 'com.google.android.material:material:1.12.0'
-    // Import the Firebase BoM
-    implementation platform('com.google.firebase:firebase-bom:33.14.0')
-    // Add the dependency for the Firebase SDK for Google Analytics
-    // When using the BoM, don't specify versions in Firebase dependencies
-    implementation 'com.google.firebase:firebase-analytics'
-    implementation 'com.google.firebase:firebase-crashlytics'
     // kotlinx
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 }

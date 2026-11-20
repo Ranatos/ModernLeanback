@@ -36,7 +36,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:ellipsize="end"
-        android:fontFamily="@font/google_sans_regular"
+        android:fontFamily="@font/google_sans_flex_light"
         android:gravity="center"
         android:includeFontPadding="false"
         android:importantForAccessibility="no"

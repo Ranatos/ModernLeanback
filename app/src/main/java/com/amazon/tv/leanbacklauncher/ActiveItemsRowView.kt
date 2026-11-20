@@ -79,7 +79,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
 
     private fun restoreCarouselAnimations() {
         if (carouselAnimationsDisabled) {
-            setCarouselAnimations(this, false)
+            // Geometry was settled before the transition; settling again requests another layout.
             carouselAnimationsDisabled = false
             setCarouselAnimations(this, true)
         }
@@ -137,16 +137,26 @@ open class ActiveItemsRowView @JvmOverloads constructor(
                 if (!circularTransitionInProgress) return
                 setCarouselAnimations(viewHolder.itemView, false)
                 if (hasFocus()) viewHolder.itemView.requestFocus()
+                setCarouselAnimations(this@ActiveItemsRowView, false)
                 // Wait for final bounds, then place the target directly beyond the outgoing card.
                 val ready = object : android.view.ViewTreeObserver.OnPreDrawListener {
                     override fun onPreDraw(): Boolean {
+                    if (!circularTransitionInProgress) {
+                        viewTreeObserver.removeOnPreDrawListener(this)
+                        carouselLayoutReady = null
+                        return true
+                    }
+                    // Focus can request a second measure pass from inside Leanback's layout.
+                    // Do not freeze the pre-focus card height and resize it after the slide.
+                    if (viewHolder.itemView.isLayoutRequested || this@ActiveItemsRowView.isLayoutRequested) {
+                        postInvalidateOnAnimation()
+                        return false
+                    }
                     viewTreeObserver.removeOnPreDrawListener(this)
                     carouselLayoutReady = null
-                    if (!circularTransitionInProgress) return true
                     // Target bounds are final now; keep feed updates from moving them mid-transition.
                     suppressLayout(true)
                     val card = viewHolder.itemView
-                    setCarouselAnimations(this@ActiveItemsRowView, false)
                     val newBounds = visibleCardBounds(card)
                     val gap = resources.getDimensionPixelSize(R.dimen.inter_card_spacing)
                     val rightward = forward != (layoutDirection == LAYOUT_DIRECTION_RTL)
@@ -404,7 +414,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
 
     override fun onScrollStateChanged(state: Int) {
         super.onScrollStateChanged(state)
-        enableAnimations(this)
+        if (!carouselAnimationsDisabled && !circularTransitionInProgress) enableAnimations(this)
     }
 
     private fun enableAnimations(view: View) {
@@ -421,7 +431,7 @@ open class ActiveItemsRowView @JvmOverloads constructor(
 
     override fun focusSearch(focused: View, direction: Int): View {
         if (direction == FOCUS_LEFT || direction == FOCUS_RIGHT) {
-            enableAnimations(this)
+            if (!carouselAnimationsDisabled && !circularTransitionInProgress) enableAnimations(this)
         }
         return super.focusSearch(focused, direction)
     }

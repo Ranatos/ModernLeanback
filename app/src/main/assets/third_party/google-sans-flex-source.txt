@@ -1,0 +1,6 @@
+Google Sans Flex v5.000
+Source: https://github.com/googlefonts/googlesans-flex/releases/download/v5.000/GoogleSansFlex-v5.000.zip
+Source ZIP SHA256: c20b00878dd801d1bfc06d771732447940c7255bf94cf538ce0102c7fb06fa85
+Source font: GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf
+Static derived Light instance: {'opsz': 18, 'wdth': 100.0, 'wght': 300, 'ROND': 0.0, 'slnt': 0.0}
+Generated using fontTools 4.60.2. All variable axes pinned for Android 7.

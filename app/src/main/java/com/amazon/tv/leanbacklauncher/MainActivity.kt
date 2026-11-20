@@ -85,7 +85,6 @@ import com.amazon.tv.leanbacklauncher.settings.LegacyHomeScreenSettingsActivity
 import com.amazon.tv.leanbacklauncher.settings.SettingsActivity
 import com.amazon.tv.leanbacklauncher.util.OpenWeatherIcons
 import com.amazon.tv.leanbacklauncher.util.Partner
-import com.amazon.tv.leanbacklauncher.util.Permission
 import com.amazon.tv.leanbacklauncher.util.TvSearchIconLoader
 import com.amazon.tv.leanbacklauncher.util.TvSearchSuggestionsLoader
 import com.amazon.tv.leanbacklauncher.util.Util
@@ -377,21 +376,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         if (Build.VERSION.SDK_INT != Build.VERSION_CODES.O) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         }
-        // overlay permissions request on M+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    "package:$packageName".toUri()
-                )
-                try {
-                    startActivityForResult(intent, 0)
-                } catch (_: Exception) {
-                }
-            }
-        }
-        // network monitor (request from HomeScreenAdapter)
-        Permission.isLocationPermissionGranted(this)
+        // The normal Home UI and postcode-based weather need no startup permission dialogs.
 
         // FIXME: focus issues
         // mAccessibilityManager = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
