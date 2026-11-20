@@ -4,6 +4,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Release signing is supplied locally or by GitHub Secrets, never committed.
+def releaseSigning = [
+    storeFile: System.getenv('ANDROID_KEYSTORE_FILE'),
+    storePassword: System.getenv('ANDROID_KEYSTORE_PASSWORD'),
+    keyAlias: System.getenv('ANDROID_KEY_ALIAS'),
+    keyPassword: System.getenv('ANDROID_KEY_PASSWORD')
+]
+def hasReleaseSigning = releaseSigning.values().every { it != null && !it.isBlank() }
+
 android {
     compileSdk 35
     compileOptions {
@@ -27,8 +36,21 @@ android {
     packagingOptions {
         resources.excludes += "DebugProbesKt.bin"
     }
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(releaseSigning.storeFile)
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
     buildTypes {
         release {
+            if (hasReleaseSigning) signingConfig signingConfigs.release
             lintOptions {
                 disable 'MissingTranslation'
                 disable 'ResourceType'
@@ -74,4 +96,15 @@ dependencies {
 repositories {
     mavenCentral()
     maven { url 'https://jitpack.io' }
+}
+
+// Fail before building a release rather than silently producing an unsigned APK.
+tasks.configureEach {
+    if (name == 'preReleaseBuild') {
+        doFirst {
+            if (!hasReleaseSigning) {
+                throw new GradleException('Release signing is missing. Set ANDROID_KEYSTORE_FILE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD. See docs/RELEASING.md.')
+            }
+        }
+    }
 }

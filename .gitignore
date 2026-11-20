@@ -23,3 +23,16 @@ app/release
 app/debug
 
 /.kotlin/
+
+# Private release signing material
+*.jks
+*.keystore
+*.p12
+*.pfx
+/keystore.properties
+/signing.properties
+/dist/
+
+# Python packaging helpers
+__pycache__/
+*.pyc
