@@ -19,10 +19,10 @@ import com.amazon.tv.leanbacklauncher.R
 internal object ProductSans {
     fun applyTo(view: TextView) {
         val face = when (view.typeface?.style) {
-            Typeface.BOLD -> R.font.product_sans_bold
-            Typeface.ITALIC -> R.font.product_sans_italic
-            Typeface.BOLD_ITALIC -> R.font.product_sans_bold_italic
-            else -> R.font.product_sans_regular
+            Typeface.BOLD -> R.font.google_sans_bold
+            Typeface.ITALIC -> R.font.google_sans_italic
+            Typeface.BOLD_ITALIC -> R.font.google_sans_bold_italic
+            else -> R.font.google_sans_regular
         }
         view.typeface = ResourcesCompat.getFont(view.context, face)
     }

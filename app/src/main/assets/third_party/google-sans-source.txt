@@ -1,0 +1,4 @@
+Google Sans v14.000
+https://github.com/googlefonts/googlesans/releases/tag/v14.000
+Official Android static TTF builds.
+The former Light UI role uses unmodified Google Sans Regular.

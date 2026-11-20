@@ -35,7 +35,7 @@
         android:layout_below="@id/sad_cloud"
         android:layout_centerHorizontal="true"
         android:layout_marginTop="@dimen/notif_row_sad_cloud_text_top_margin"
-        android:fontFamily="@font/product_sans_regular"
+        android:fontFamily="@font/google_sans_regular"
         android:gravity="center_horizontal"
         android:lineSpacingExtra="@dimen/notif_row_sad_cloud_text_extra_line_spacing"
         android:maxLines="2"

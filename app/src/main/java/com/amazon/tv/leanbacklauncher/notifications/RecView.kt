@@ -686,7 +686,7 @@ abstract class RecView(context: Context) : ViewGroup(context), Target<Bitmap?>,
         mGapBetweenSourceNameAndBadge = res.getDimensionPixelOffset(R.dimen.notif_card_info_badge_start_margin)
         mBadgeSize = res.getDimensionPixelSize(R.dimen.notif_card_extra_badge_size)
         mBadgeMarginBottom = res.getDimensionPixelOffset(R.dimen.notif_card_info_badge_bottom_margin)
-        mTypeface = ResourcesCompat.getFont(context, R.font.product_sans_regular) ?: Typeface.DEFAULT
+        mTypeface = ResourcesCompat.getFont(context, R.font.google_sans_regular) ?: Typeface.DEFAULT
         mBackgroundColor = ContextCompat.getColor(context, R.color.notif_background_color)
         val sourceNameTextSize = res.getDimension(R.dimen.notif_card_source_text_size)
         val sourceNameTextColor = ContextCompat.getColor(context, R.color.notif_source_text_color)

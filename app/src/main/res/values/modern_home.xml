@@ -71,7 +71,7 @@
         <item name="android:background">@drawable/home_navigation_item</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
-        <item name="android:fontFamily">@font/product_sans_medium</item>
+        <item name="android:fontFamily">@font/google_sans_medium</item>
         <item name="android:gravity">center</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:paddingStart">17dp</item>
