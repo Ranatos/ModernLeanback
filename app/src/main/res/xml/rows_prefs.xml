@@ -7,7 +7,7 @@
         <SwitchPreference
             android:key="@string/pref_enable_recommendations_row"
             android:title="@string/recs_row_title"
-            android:defaultValue="false" />
+            android:defaultValue="true" />
 
         <SwitchPreference
             android:key="@string/pref_enable_inputs_row"

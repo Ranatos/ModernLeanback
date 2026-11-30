@@ -51,7 +51,7 @@ object RowPreferences {
         val pref = PreferenceManager.getDefaultSharedPreferences(context)
         return pref.getBoolean(
             context.getString(R.string.pref_enable_recommendations_row),
-            false
+            true
         )
     }
 
