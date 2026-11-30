@@ -7,7 +7,7 @@ import com.amazon.tv.firetv.leanbacklauncher.apps.RowType
 internal object HomeRowOrder {
     private const val KEY = "home_content_row_order"
     val defaults = listOf(RowType.NOTIFICATIONS, RowType.FOR_YOU, RowType.FAVORITES,
-        RowType.VIDEO, RowType.MUSIC, RowType.GAMES, RowType.APPS, RowType.INPUTS, RowType.SETTINGS)
+        RowType.VIDEO, RowType.MUSIC, RowType.GAMES, RowType.APPS, RowType.INPUTS)
 
     fun read(context: Context): List<RowType> {
         val stored = PreferenceManager.getDefaultSharedPreferences(context).getString(KEY, "").orEmpty()
@@ -28,7 +28,6 @@ internal object HomeRowOrder {
         RowType.MUSIC -> R.string.category_label_music
         RowType.GAMES -> R.string.category_label_games
         RowType.INPUTS -> R.string.category_label_inputs
-        RowType.SETTINGS -> R.string.category_label_settings
         else -> R.string.category_label_apps
     }
 }

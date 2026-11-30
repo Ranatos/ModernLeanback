@@ -78,13 +78,11 @@ class HomeScreenAdapter(
     )
     private val mScrollManager: HomeScrollManager = Preconditions.checkNotNull(scrollMgr)
     private var mSearch: SearchOrbView? = null
-    private val mSettingsAdapter: SettingsAdapter
     private val mVisRowsList: ArrayList<HomeScreenRow> = ArrayList<HomeScreenRow>(7)
     private val mNotificationsAdapter: RecyclerView.Adapter<*>? = null
 
     init {
         mConnectivityListener = ConnectivityListener(context, this)
-        mSettingsAdapter = SettingsAdapter(mMainActivity, mConnectivityListener)
         mEditModeView = editModeView
         mPartnerAdapter = null
         setHasStableIds(true)
@@ -152,7 +150,6 @@ class HomeScreenAdapter(
     }
 
     override fun onConnectivityChange() {
-        mSettingsAdapter.onConnectivityChange()
         mHomeScreenMessaging?.onConnectivityChange(readConnectivity(mMainActivity))
 
     }
@@ -259,15 +256,6 @@ class HomeScreenAdapter(
                 true
             )
         }
-        buildRow(
-            RowType.SETTINGS,
-            position,
-            res.getString(R.string.category_label_settings),
-            null,
-            null,
-            R.dimen.home_scroll_size_settings,
-            modernHome
-        )
         // TODO Notifications view... buildRow(RowType.ACTUAL_NOTIFICATIONS, position++, null, null, null, R.dimen.home_scroll_size_notifications, false);
 
         val order = HomeRowOrder.read(mMainActivity)
@@ -718,7 +706,6 @@ class HomeScreenAdapter(
             RowType.VIDEO -> AppsAdapter(mMainActivity, null, AppCategory.VIDEO)
             RowType.MUSIC -> AppsAdapter(mMainActivity, null, AppCategory.MUSIC)
             RowType.GAMES -> AppsAdapter(mMainActivity, null, AppCategory.GAME)
-            RowType.SETTINGS -> mSettingsAdapter
             RowType.INPUTS -> {
                 // TODO this.mPartner.showPhysicalTunersSeparately(), this.mPartner.disableDisconnectedInputs(), this.mPartner.getStateIconFromTVInput()
                 val adapter: RecyclerView.Adapter<*> =
