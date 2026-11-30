@@ -23,7 +23,7 @@ object RowPreferences {
     @JvmStatic
     fun areFavoritesEnabled(context: Context): Boolean {
         val pref = PreferenceManager.getDefaultSharedPreferences(context)
-        return pref.getBoolean(context.getString(R.string.pref_enable_favorites_row), true)
+        return pref.getBoolean(context.getString(R.string.pref_enable_favorites_row), false)
     }
 
     @JvmStatic
@@ -99,17 +99,17 @@ object RowPreferences {
         val categories: MutableSet<AppCategory> = HashSet()
         if (pref.getBoolean(
                 context.getString(R.string.pref_enable_games_row),
-                true
+                false
             )
         ) categories.add(AppCategory.GAME)
         if (pref.getBoolean(
                 context.getString(R.string.pref_enable_music_row),
-                true
+                false
             )
         ) categories.add(AppCategory.MUSIC)
         if (pref.getBoolean(
                 context.getString(R.string.pref_enable_videos_row),
-                true
+                false
             )
         ) categories.add(AppCategory.VIDEO)
         return categories

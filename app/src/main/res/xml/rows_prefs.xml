@@ -17,7 +17,7 @@
         <SwitchPreference
             android:key="@string/pref_enable_favorites_row"
             android:title="@string/favorites_row_title"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
 
         <EditTextPreference
             android:key="@string/pref_max_favorites_rows"
@@ -28,7 +28,7 @@
         <SwitchPreference
             android:key="@string/pref_enable_videos_row"
             android:title="@string/videos_row_title"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
 
         <EditTextPreference
             android:key="@string/pref_max_videos_rows"
@@ -39,7 +39,7 @@
         <SwitchPreference
             android:key="@string/pref_enable_music_row"
             android:title="@string/music_row_title"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
 
         <EditTextPreference
             android:key="@string/pref_max_music_rows"
@@ -50,7 +50,7 @@
         <SwitchPreference
             android:key="@string/pref_enable_games_row"
             android:title="@string/games_row_title"
-            android:defaultValue="true" />
+            android:defaultValue="false" />
 
         <EditTextPreference
             android:key="@string/pref_max_games_rows"

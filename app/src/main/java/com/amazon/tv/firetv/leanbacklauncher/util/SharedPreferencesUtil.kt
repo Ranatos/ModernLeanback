@@ -70,7 +70,7 @@ class SharedPreferencesUtil private constructor() {
     }
 
     fun areFavoritesEnabled(): Boolean {
-        return genPref?.getBoolean("enable_favorites_row", true) ?: true
+        return genPref?.getBoolean("enable_favorites_row", false) ?: false
     }
 
     // todo unregister too
