@@ -1,8 +1,6 @@
 package com.amazon.tv.leanbacklauncher.apps
 
 import android.content.Context
-import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
@@ -18,16 +16,7 @@ internal class UserAppsAdapter(private val context: Context) :
 
     fun loadApps(): List<LaunchPoint> {
         val packages = context.packageManager
-        val activities = listOf(Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER)
-            .flatMap { category ->
-                packages.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(category), 0)
-            }
-            .filter {
-                val app = it.activityInfo.applicationInfo
-                app.enabled && it.activityInfo.enabled && app.packageName != context.packageName &&
-                    app.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
-            }
-            .distinctBy { it.activityInfo.packageName }
+        val activities = AppVisibility.entries(context).filter { AppVisibility.visible(context, it) }.map { it.info }
         val collator = Collator.getInstance()
         return activities.map { info ->
             LaunchPoint(context, packages, info).apply {

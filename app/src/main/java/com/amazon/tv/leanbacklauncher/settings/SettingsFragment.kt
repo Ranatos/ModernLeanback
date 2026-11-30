@@ -244,87 +244,41 @@ class HomePreferenceFragment : LeanbackPreferenceFragmentCompat() {
  * The fragment that is defined in prefs.xml
  */
 class HiddenPreferenceFragment : LeanbackPreferenceFragmentCompat() {
-    private var screen: PreferenceScreen? = null
-
-    companion object {
-        private const val KEY_ID_ALL_APP = "show_all_apps"
-        private const val HIDDEN_CAT_KEY = "hidden_apps_category"
-    }
-
-    private fun loadHiddenApps() {
-        val prefUtil = SharedPreferencesUtil.instance(requireContext())
-        val packages: List<String> = ArrayList(prefUtil!!.hiddenApps())
-        val prefs = ArrayList<Preference>()
-
-        val showAllAppsPref = SwitchPreference(context)
-        showAllAppsPref.key = KEY_ID_ALL_APP
-        showAllAppsPref.title = getString(R.string.show_all_apps)
-        screen?.addPreference(showAllAppsPref) // show all apps switch
-
-        val pm = requireActivity().packageManager
-        for (pkg in packages) {
-            if (pkg.isNotEmpty()) {
-                try {
-                    // val packageInfo = pm.getPackageInfo(pkg, 0) ?: continue
-                    val hidden: Boolean = prefUtil.isHidden(pkg)
-                    if (hidden) { // show only hidden apps
-                        val appInfo = pm.getPackageInfo(pkg, 0).applicationInfo ?: continue
-                        val icon =
-                            pm.getApplicationIcon(appInfo) // ?: pm.getApplicationBanner(packageInfo.applicationInfo)
-                        val appPreference = Preference(context)
-                        appPreference.key = appInfo.packageName // packageInfo.packageName
-                        appPreference.title = pm.getApplicationLabel(appInfo)
-                        appPreference.icon = icon
-                        prefs.add(appPreference)
-                    }
-                } catch (e: PackageManager.NameNotFoundException) {
-                    e.printStackTrace()
-                }
-            }
-        }
-
-        val hiddenCategory = PreferenceCategory(context)
-        hiddenCategory.key = HIDDEN_CAT_KEY
-        hiddenCategory.title = getString(R.string.hidden_applications_desc)
-        screen?.addPreference(hiddenCategory)
-        if (prefs.isNotEmpty()) {
-            for (pref in prefs) {
-                hiddenCategory.addPreference(pref)
-            }
-        } else {
-            val emptyPref = Preference(context)
-            emptyPref.key = "empty"
-            emptyPref.title = getString(R.string.hidden_applications_empty)
-            emptyPref.isEnabled = false
-            emptyPref.isSelectable = false
-            hiddenCategory.addPreference(emptyPref)
-        }
-    }
-
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        val context = preferenceManager.context
-        screen = preferenceManager.createPreferenceScreen(context)
-        screen?.title = getString(R.string.hidden_applications_title)
-        loadHiddenApps()
-        preferenceScreen = screen
+        loadApps()
     }
 
-    override fun onPreferenceTreeClick(preference: Preference?): Boolean {
+    private fun loadApps() {
         val context = requireContext()
-        val prefUtil = SharedPreferencesUtil.instance(context)
-
-        return if (preference is SwitchPreference) { // show all apps switch
-            if (preference.key == KEY_ID_ALL_APP) {
-                // refresh home broadcast
-                SettingsFragment.needRestartHome = true
-            }
-            true
-        } else { // hidden apps list
-            prefUtil?.unhide(preference?.key)
-            screen?.findPreference<PreferenceCategory>(HIDDEN_CAT_KEY)
-                ?.removePreference(preference)
+        val preferences = SharedPreferencesUtil.instance(context)!!
+        val screen = preferenceManager.createPreferenceScreen(context)
+        screen.title = getString(R.string.app_visibility_title)
+        val reset = Preference(context)
+        reset.title = getString(R.string.app_visibility_reset)
+        reset.setOnPreferenceClickListener {
+            preferences.resetAppVisibility()
+            loadApps()
+            com.amazon.tv.leanbacklauncher.apps.AppVisibility.changed(context)
             true
         }
+        screen.addPreference(reset)
+        for (entry in com.amazon.tv.leanbacklauncher.apps.AppVisibility.entries(context)) {
+            val packageName = entry.info.activityInfo.packageName
+            val preference = CheckBoxPreference(context)
+            preference.key = "visible.$packageName"
+            preference.isPersistent = false
+            preference.title = entry.info.loadLabel(context.packageManager)
+            preference.summary = packageName
+            preference.icon = entry.info.loadIcon(context.packageManager)
+            preference.isChecked = com.amazon.tv.leanbacklauncher.apps.AppVisibility.visible(context, entry)
+            preference.setOnPreferenceChangeListener { _, value ->
+                preferences.setAppVisible(packageName, value as Boolean)
+                com.amazon.tv.leanbacklauncher.apps.AppVisibility.changed(context)
+                true
+            }
+            screen.addPreference(preference)
+        }
+        preferenceScreen = screen
     }
 }
 

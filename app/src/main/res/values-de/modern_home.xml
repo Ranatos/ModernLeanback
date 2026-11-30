@@ -18,7 +18,7 @@
 
     <string name="home_show_wifi_title">WLAN-Symbol anzeigen</string>
     <string name="home_show_wifi_description">WLAN-Empfang und Verknüpfung zu den Netzwerkeinstellungen in der oberen Leiste anzeigen</string>
-    <string name="home_no_user_apps">Keine Benutzer-Apps installiert</string>
+    <string name="home_no_user_apps">Keine sichtbaren Apps</string>
     <string name="home_edit_launcher">Launcher-Einstellungen</string>
     <string name="modern_home_label">Startseite</string>
     <string name="modern_home_recommendations">Für dich</string>

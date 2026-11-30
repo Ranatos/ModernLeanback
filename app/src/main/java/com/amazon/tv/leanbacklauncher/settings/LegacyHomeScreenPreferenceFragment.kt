@@ -32,7 +32,7 @@ class LegacyHomeScreenPreferenceFragment : GuidedStepSupportFragment(), LoadBlac
             }
             val version = String.format("%s v%s", getString(R.string.app_name), BuildConfig.VERSION_NAME)
             actions.add(GuidedAction.Builder(activity).id(1).title(R.string.home_screen_order_action_title).description(R.string.home_screen_order_desc).build())
-            actions.add(GuidedAction.Builder(activity).id(2).title(R.string.hidden_applications_title).description(R.string.hidden_applications_desc).build())
+            actions.add(GuidedAction.Builder(activity).id(2).title(R.string.app_visibility_title).description(R.string.app_visibility_description).build())
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
                 actions.add(GuidedAction.Builder(activity).id(3).title(R.string.recommendation_blacklist_action_title).description(description).build())
             }

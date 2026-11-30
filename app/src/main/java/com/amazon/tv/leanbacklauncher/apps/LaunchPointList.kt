@@ -190,7 +190,7 @@ class LaunchPointList(ctx: Context) {
                     if (itemTvLaunchPoint.activityInfo != null &&
                         itemTvLaunchPoint.activityInfo.packageName != null &&
                         itemTvLaunchPoint.activityInfo.name != null &&
-                        !rawFilter.include(itemTvLaunchPoint)
+                        (!rawFilter.include(itemTvLaunchPoint) || prefUtil!!.isExplicitlyShown(itemTvLaunchPoint.activityInfo.packageName))
                     ) {
                         rawComponents[itemTvLaunchPoint.activityInfo.packageName] =
                             itemTvLaunchPoint.activityInfo.name
@@ -202,12 +202,12 @@ class LaunchPointList(ctx: Context) {
                 for (itemRawLaunchPoint in normLaunchPoints) {
                     if (itemRawLaunchPoint.activityInfo != null && itemRawLaunchPoint.activityInfo.packageName != null && itemRawLaunchPoint.activityInfo.name != null) {
                         // any system app that isn't TV-optimized likely isn't something the user needs or wants [except for Amazon Music & Photos (which apparently don't get leanback launchers :\)]
-                        if ((prefUtil!!.isAllAppsShown()) ||
+                        if ((prefUtil!!.isExplicitlyShown(itemRawLaunchPoint.activityInfo.packageName)) ||
                             !Util.isSystemApp(mContext, itemRawLaunchPoint.activityInfo.packageName)
                         ) {
                             if (!rawComponents.containsKey(itemRawLaunchPoint.activityInfo.packageName) &&
                                 itemRawLaunchPoint.activityInfo.packageName != mContext.packageName &&
-                                !rawFilter.include(itemRawLaunchPoint) // filter
+                                (!rawFilter.include(itemRawLaunchPoint) || prefUtil!!.isExplicitlyShown(itemRawLaunchPoint.activityInfo.packageName)) // explicit user visibility
                             ) {
                                 allLaunchPoints.add(itemRawLaunchPoint)
                             } // TODO optimize & don't hardcode
@@ -277,12 +277,12 @@ class LaunchPointList(ctx: Context) {
 //                for (itemRawLaunchPoint in normLaunchPoints) {
 //                    if (itemRawLaunchPoint.activityInfo != null && itemRawLaunchPoint.activityInfo.packageName != null && itemRawLaunchPoint.activityInfo.name != null) {
 //                        // any system app that isn't TV-optimized likely isn't something the user needs or wants [except for Amazon Music & Photos (which apparently don't get leanback launchers :\)]
-//                        if ((prefUtil!!.isAllAppsShown()) ||
+//                        if ((prefUtil!!.isExplicitlyShown(itemRawLaunchPoint.activityInfo.packageName)) ||
 //                            !Util.isSystemApp(mContext, itemRawLaunchPoint.activityInfo.packageName)
 //                        ) {
 //                            if (!rawComponents.containsKey(itemRawLaunchPoint.activityInfo.packageName) &&
 //                                itemRawLaunchPoint.activityInfo.packageName != mContext.packageName &&
-//                                !rawFilter.include(itemRawLaunchPoint) // filter
+//                                (!rawFilter.include(itemRawLaunchPoint) || prefUtil!!.isExplicitlyShown(itemRawLaunchPoint.activityInfo.packageName)) // explicit user visibility
 //                            ) {
 //                                allLaunchPoints.add(itemRawLaunchPoint)
 //                            }

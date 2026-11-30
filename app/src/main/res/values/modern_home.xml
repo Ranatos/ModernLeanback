@@ -48,7 +48,7 @@
     <dimen name="home_viewport_fade_top">8dp</dimen>
     <dimen name="home_viewport_fade_bottom">10dp</dimen>
     <dimen name="home_app_grid_spacing">18dp</dimen>
-    <string name="home_no_user_apps">No user apps installed</string>
+    <string name="home_no_user_apps">No visible apps</string>
     <dimen name="home_app_tile_width">86dp</dimen>
     <dimen name="home_app_tile_height">94dp</dimen>
     <dimen name="home_app_icon_size">66dp</dimen>

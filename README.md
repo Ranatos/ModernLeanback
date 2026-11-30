@@ -16,7 +16,7 @@ Based on [tsynik/LeanbackLauncher](https://github.com/tsynik/LeanbackLauncher/tr
 - **Recommendations and Continue watching on Android 7:** Netflix recommendations and recognized Continue watching cards use the TV app's recommendation notifications. Prime Video (TV version from Aurora Store) supplies suggestions for For you.
 - **Now playing:** track information and artwork from Android's media session. This has only been tested with Spotify.
 - **Weather without an API key:** Open-Meteo, configured by town or postal code plus country, with temperature and an icon in the top bar.
-- **App grid and shortcuts:** a separate page of launchable user apps, context menus, and optional Wi-Fi signal/Bluetooth shortcuts.
+- **App grid and shortcuts:** an app grid, context menus and per-app visibility controls, including individually selected system/non-TV apps; optional Wi-Fi signal/Bluetooth shortcuts.
 - **Typography:** bundled Google Sans and Google Sans Flex Light.
 
 ## Content sources
@@ -29,7 +29,7 @@ Netflix and Prime Video supply their own notification recommendations. Availabil
 
 ## Settings
 
-The **pencil** opens launcher settings; the **gear** opens device settings. Configure row order and sources, Jellyfin, tile shapes, connection shortcuts and weather there. Weather uses a place name or postal code plus country, rather than a full street address.
+The **pencil** opens launcher settings; the **gear** opens device settings. Configure row order and sources, Jellyfin, tile shapes, connection shortcuts and weather there. **App visibility** lists launchable apps individually: checked apps are visible. This lets you show one system/non-TV app without enabling every system app. Weather uses a place name or postal code plus country, rather than a full street address.
 
 ![Rounded app banners, optional connection shortcuts and reordered rows](docs/screenshots/custom-layout.png)
 

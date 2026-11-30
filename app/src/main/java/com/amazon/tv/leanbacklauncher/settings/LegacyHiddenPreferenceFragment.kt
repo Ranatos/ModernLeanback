@@ -1,6 +1,5 @@
 package com.amazon.tv.leanbacklauncher.settings
 
-import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -11,6 +10,7 @@ import androidx.leanback.app.GuidedStepSupportFragment
 import androidx.leanback.widget.GuidanceStylist.Guidance
 import androidx.leanback.widget.GuidedAction
 import com.amazon.tv.firetv.leanbacklauncher.util.SharedPreferencesUtil
+import com.amazon.tv.leanbacklauncher.apps.AppVisibility
 import com.amazon.tv.leanbacklauncher.R
 import com.amazon.tv.leanbacklauncher.util.Util.refreshHome
 
@@ -18,13 +18,13 @@ class LegacyHiddenPreferenceFragment : GuidedStepSupportFragment() {
     private var mActionToPackageMap: HashMap<Long, String>? = null
 
     companion object {
-        private const val ACTION_ID_ALL_APPS = -1L
+        private const val ACTION_ID_RESET = -1L
     }
 
     override fun onCreateGuidance(savedInstanceState: Bundle?): Guidance {
         return Guidance(
-            getString(R.string.hidden_applications_title),
-            getString(R.string.hidden_applications_desc),
+            getString(R.string.app_visibility_title),
+            getString(R.string.app_visibility_description),
             getString(R.string.settings_dialog_title),
             ResourcesCompat.getDrawable(resources, R.drawable.ic_settings_home, null)
         )
@@ -62,65 +62,34 @@ class LegacyHiddenPreferenceFragment : GuidedStepSupportFragment() {
     }
 
     override fun onGuidedActionClicked(action: GuidedAction) {
-        val prefUtil = SharedPreferencesUtil.instance(requireContext())
-        if (action.id == ACTION_ID_ALL_APPS) {
-            prefUtil?.showAllApps(action.isChecked)
-            // refresh home broadcast
-            refreshHome(requireContext())
+        val preferences = SharedPreferencesUtil.instance(requireContext())!!
+        if (action.id == ACTION_ID_RESET) {
+            preferences.resetAppVisibility()
+            loadHiddenApps()
         } else {
-            if (action.isChecked) {
-                prefUtil?.hide(mActionToPackageMap!![action.id])
-            } else {
-                prefUtil?.unhide(mActionToPackageMap!![action.id])
-            }
+            mActionToPackageMap?.get(action.id)?.let { preferences.setAppVisible(it, action.isChecked) }
         }
+        AppVisibility.changed(requireContext())
     }
 
     private fun loadHiddenApps() {
-        val prefUtil = SharedPreferencesUtil.instance(requireContext())
-        val packages: List<String> = ArrayList(prefUtil!!.hiddenApps())
-        if (isAdded) {
-            mActionToPackageMap = HashMap()
-            val actions = ArrayList<GuidedAction>()
-            actions.add(
-                GuidedAction.Builder(activity)
-                    .id(ACTION_ID_ALL_APPS)
-                    .title(getString(R.string.show_all_apps))
-                    .checked(prefUtil.isAllAppsShown())
-                    .checkSetId(GuidedAction.CHECKBOX_CHECK_SET_ID)
-                    .build()
-            )
-            var actionId: Long = 0
-            val pm = requireActivity().packageManager
-            for (pkg in packages) {
-                if (pkg.isNotEmpty()) {
-                    val hidden: Boolean
-                    try {
-                        // val packageInfo = pm.getPackageInfo(pkg, 0)
-                        val appInfo = pm.getPackageInfo(pkg, 0).applicationInfo ?: continue
-                        var banner = pm.getApplicationBanner(appInfo)
-                        banner = banner
-                            ?: buildBannerFromIcon(pm.getApplicationIcon(appInfo))
-                        hidden = prefUtil.isHidden(pkg)
-                        if (hidden) // show only hidden apps
-                            actions.add(
-                                GuidedAction.Builder(activity)
-                                    .id(actionId)
-                                    .title(pm.getApplicationLabel(appInfo))
-                                    .icon(banner)
-                                    .checkSetId(-1)
-                                    .checked(hidden)
-                                    .build()
-                            )
-                        mActionToPackageMap!![actionId] =
-                            appInfo.packageName // packageInfo.packageName
-                        actionId++
-                    } catch (e: PackageManager.NameNotFoundException) {
-                        e.printStackTrace()
-                    }
-                }
-            }
-            setActions(actions)
+        if (!isAdded) return
+        val context = requireContext()
+        val preferences = SharedPreferencesUtil.instance(context)!!
+        mActionToPackageMap = HashMap()
+        val actions = ArrayList<GuidedAction>()
+        actions.add(GuidedAction.Builder(context).id(ACTION_ID_RESET)
+            .title(getString(R.string.app_visibility_reset)).build())
+        AppVisibility.entries(context).forEachIndexed { index, entry ->
+            val packageName = entry.info.activityInfo.packageName
+            mActionToPackageMap!![index.toLong()] = packageName
+            actions.add(GuidedAction.Builder(context).id(index.toLong())
+                .title(entry.info.loadLabel(context.packageManager))
+                .description(packageName)
+                .icon(buildBannerFromIcon(entry.info.loadIcon(context.packageManager)))
+                .checkSetId(GuidedAction.CHECKBOX_CHECK_SET_ID)
+                .checked(AppVisibility.visible(context, entry)).build())
         }
+        setActions(actions)
     }
 }

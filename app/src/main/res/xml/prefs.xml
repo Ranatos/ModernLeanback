@@ -12,8 +12,8 @@
 
         <Preference
             android:key="hidden_apps"
-            android:summary="@string/hidden_applications_desc"
-            android:title="@string/hidden_applications_title"
+            android:summary="@string/app_visibility_description"
+            android:title="@string/app_visibility_title"
             app:fragment="com.amazon.tv.leanbacklauncher.settings.HiddenPreferenceFragment" />
 
         <Preference

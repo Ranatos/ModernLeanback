@@ -297,4 +297,7 @@ or recommendations will not work properly."</string>
     <string name="jellyfin_movie_suggestions">Movie recommendations</string>
     <string name="jellyfin_connection_settings">Manage connection</string>
     <string name="rec_recently_played">Recently played</string>
+    <string name="app_visibility_title">App visibility</string>
+    <string name="app_visibility_description">Choose which apps appear. Checked apps are visible, including individually selected system and non-TV apps.</string>
+    <string name="app_visibility_reset">Restore default app visibility</string>
 </resources>

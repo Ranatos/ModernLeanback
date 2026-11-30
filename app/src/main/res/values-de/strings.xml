@@ -240,4 +240,7 @@ Rufe die Einstellungen auf, um sie zu aktivieren"</string>
     <string name="jellyfin_movie_suggestions">Filmempfehlungen</string>
     <string name="jellyfin_connection_settings">Verbindung verwalten</string>
     <string name="rec_recently_played">Zuletzt wiedergegeben</string>
+    <string name="app_visibility_title">Apps anzeigen</string>
+    <string name="app_visibility_description">Auswählen, welche Apps erscheinen. Angekreuzte Apps sind sichtbar – auch einzeln gewählte System-Apps und Apps ohne TV-Oberfläche.</string>
+    <string name="app_visibility_reset">Standardauswahl wiederherstellen</string>
 </resources>

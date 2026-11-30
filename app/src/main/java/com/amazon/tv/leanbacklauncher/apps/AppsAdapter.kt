@@ -77,6 +77,7 @@ open class AppsAdapter(
                 // filter favorite apps
                 if (prefUtil?.isFavorite(point?.packageName) == true && prefUtil.areFavoritesEnabled())
                     return false
+                if (prefUtil?.isExplicitlyShown(point?.packageName) == true) return true
                 // hard filter (self / amazon / etc)
                 if (point?.componentName?.contains(
                         "com.amazon.tv.leanbacklauncher.MainActivity",

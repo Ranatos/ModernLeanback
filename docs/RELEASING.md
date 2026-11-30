@@ -64,8 +64,8 @@ The last three commands prompt for values. Base64 is encoding, not encryption; t
    ```sh
    git switch modern
    git push origin modern
-   git tag -a v1.0.2 -m "Modern Leanback 1.0.2"
-   git push origin v1.0.2
+   git tag -a v1.0.3 -m "Modern Leanback 1.0.3"
+   git push origin v1.0.3
    ```
 
 Use a new version and tag for later releases; do not move published tags backwards. The tag must point to a commit contained in `modern` and exactly match `v` plus `versionName`.
@@ -87,13 +87,13 @@ printf '\n'
 export ANDROID_KEYSTORE_PASSWORD
 export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
 ./gradlew --no-configuration-cache :app:assembleRelease
-python3 scripts/collect-apk.py release --tag v1.0.2
+python3 scripts/collect-apk.py release --tag v1.0.3
 unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD
 ```
 
 Use a separate prompt for `ANDROID_KEY_PASSWORD` if it differs. Avoid `--debug` logging with signing secrets. Release workflows disable Gradle's configuration cache so signing configuration is not stored there.
 
-Output: `dist/ModernLeanback-1.0.2-release.apk` and its `.sha256` file. The Gradle build rejects a release invocation without the complete signing environment. Debug builds continue to work without any release secrets.
+Output: `dist/ModernLeanback-1.0.3-release.apk` and its `.sha256` file. The Gradle build rejects a release invocation without the complete signing environment. Debug builds continue to work without any release secrets.
 
 ## Workflow scope
 

@@ -9,6 +9,7 @@ import android.content.SharedPreferences.OnSharedPreferenceChangeListener
  */
 class SharedPreferencesUtil private constructor() {
     private var hiddenPref: SharedPreferences? = null
+    private var shownPref: SharedPreferences? = null
     private var favPref: SharedPreferences? = null
     private var genPref: SharedPreferences? = null
 
@@ -50,14 +51,22 @@ class SharedPreferencesUtil private constructor() {
         }
     }
 
-    fun isAllAppsShown(): Boolean {
-        return genPref?.getBoolean("show_all_apps", false) ?: false
+    fun isExplicitlyShown(packageName: String?): Boolean = shownPref?.getBoolean(packageName, false) ?: false
+
+    fun setAppVisible(packageName: String, visible: Boolean) {
+        if (visible) {
+            unhide(packageName)
+            shownPref?.edit()?.putBoolean(packageName, true)?.apply()
+        } else {
+            shownPref?.edit()?.remove(packageName)?.apply()
+            hide(packageName)
+        }
     }
 
-    fun showAllApps(mode: Boolean?) {
-        mode?.let {
-            genPref?.edit()?.putBoolean("show_all_apps", it)?.apply()
-        }
+    fun resetAppVisibility() {
+        hiddenPref?.edit()?.clear()?.apply()
+        shownPref?.edit()?.clear()?.apply()
+        genPref?.edit()?.remove("show_all_apps")?.apply()
     }
 
     fun areFavoritesEnabled(): Boolean {
@@ -71,6 +80,7 @@ class SharedPreferencesUtil private constructor() {
 
     fun addHiddenListener(listener: OnSharedPreferenceChangeListener?) {
         hiddenPref?.registerOnSharedPreferenceChangeListener(listener)
+        shownPref?.registerOnSharedPreferenceChangeListener(listener)
     }
 
     companion object {
@@ -79,6 +89,7 @@ class SharedPreferencesUtil private constructor() {
         @JvmStatic
         fun instance(context: Context): SharedPreferencesUtil? {
             if (instance == null) instance = SharedPreferencesUtil()
+            instance?.shownPref = context.getSharedPreferences("shown-apps", Context.MODE_PRIVATE)
             instance?.hiddenPref = context.getSharedPreferences("hidden-apps", Context.MODE_PRIVATE)
             instance?.favPref = context.getSharedPreferences("favorite-apps", Context.MODE_PRIVATE)
             instance?.genPref = context.getSharedPreferences(
