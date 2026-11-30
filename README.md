@@ -29,7 +29,7 @@ Netflix and Prime Video supply their own notification recommendations. Availabil
 
 ## Settings
 
-The **pencil** opens launcher settings; the **gear** opens device settings. Configure row order and sources, Jellyfin, tile shapes, connection shortcuts and weather there. **App visibility** lists launchable apps individually: checked apps are visible. This lets you show one system/non-TV app without enabling every system app. Weather uses a place name or postal code plus country, rather than a full street address.
+The **pencil** opens launcher settings; the **gear** opens device settings. Configure row order and sources, Jellyfin, tile shapes, connection shortcuts and weather there. **App visibility** controls the home rows individually: checked apps are visible there. The Apps tab always lists all enabled, launchable apps, including system/non-TV apps. Home app categories default to one row. Weather uses a place name or postal code plus country, rather than a full street address.
 
 ![Rounded app banners, optional connection shortcuts and reordered rows](docs/screenshots/custom-layout.png)
 

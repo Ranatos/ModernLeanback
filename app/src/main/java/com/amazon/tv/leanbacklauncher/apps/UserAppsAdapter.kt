@@ -16,7 +16,8 @@ internal class UserAppsAdapter(private val context: Context) :
 
     fun loadApps(): List<LaunchPoint> {
         val packages = context.packageManager
-        val activities = AppVisibility.entries(context).filter { AppVisibility.visible(context, it) }.map { it.info }
+        // The Apps tab is the complete launchable-app catalogue; visibility only controls home rows.
+        val activities = AppVisibility.entries(context).map { it.info }
         val collator = Collator.getInstance()
         return activities.map { info ->
             LaunchPoint(context, packages, info).apply {
