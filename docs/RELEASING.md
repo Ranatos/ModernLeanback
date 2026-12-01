@@ -6,7 +6,7 @@ Android requires every installable APK to be signed. You do not need a purchased
 
 Use one permanent **release keystore** for all public versions. Back up the keystore, alias and passwords securely. Losing the key prevents compatible updates to existing sideloaded installations. Changing the key is especially problematic on the Android 7 devices targeted here.
 
-Do not use the machine's standard Android debug key for public releases, and do not generate a fresh release key on every CI run. The currently installed development builds use a debug key; moving to the new public release key requires a one-time uninstall/reinstall and therefore a configuration backup/migration.
+Do not use the machine's standard Android debug key for public releases, and do not generate a fresh release key on every CI run. Updates to a release-signed installation must use that same permanent release key. If upgrading from a debug-signed development build, moving to the public release key requires a one-time uninstall/reinstall and therefore a configuration backup/migration.
 
 Official references: [Android app signing](https://developer.android.com/studio/publish/app-signing) and [GitHub Actions secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets).
 
@@ -64,15 +64,15 @@ The last three commands prompt for values. Base64 is encoding, not encryption; t
    ```sh
    git switch modern
    git push origin modern
-   git tag -a v1.1 -m "Modern Leanback 1.1"
-   git push origin v1.1
+   git tag -a v1.1.1 -m "Modern Leanback 1.1.1"
+   git push origin v1.1.1
    ```
 
 Use a new version and tag for later releases; do not move published tags backwards. The tag must point to a commit contained in `modern` and exactly match `v` plus `versionName`.
 
 The **Signed release APK** workflow restores the keystore to a temporary file, builds `assembleRelease`, verifies the APK signature with Android 7 compatibility, calculates SHA-256, and uploads the APK/checksum to a **draft GitHub Release**. It removes the temporary keystore even if a build fails. No signing secrets are exposed to the pull-request build workflow.
 
-Review the draft, edit its generated notes, test the APK and publish it when ready. A rerun can update an existing draft, but the workflow refuses to overwrite a published release. Missing signing secrets fail the build; unsigned/debug-signed APKs are not substituted for a release.
+Review the draft, edit its generated notes, test the APK and publish it when ready. Prepared notes for this version are in [RELEASE-NOTES-1.1.1.txt](RELEASE-NOTES-1.1.1.txt). A rerun can update an existing draft, but the workflow refuses to overwrite a published release. Missing signing secrets fail the build; unsigned/debug-signed APKs are not substituted for a release.
 
 ## Local signed build
 
@@ -87,13 +87,13 @@ printf '\n'
 export ANDROID_KEYSTORE_PASSWORD
 export ANDROID_KEY_PASSWORD="$ANDROID_KEYSTORE_PASSWORD"
 ./gradlew --no-configuration-cache :app:assembleRelease
-python3 scripts/collect-apk.py release --tag v1.1
+python3 scripts/collect-apk.py release --tag v1.1.1
 unset ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_PASSWORD
 ```
 
 Use a separate prompt for `ANDROID_KEY_PASSWORD` if it differs. Avoid `--debug` logging with signing secrets. Release workflows disable Gradle's configuration cache so signing configuration is not stored there.
 
-Output: `dist/ModernLeanback-1.1-release.apk` and its `.sha256` file. The Gradle build rejects a release invocation without the complete signing environment. Debug builds continue to work without any release secrets.
+Output: `dist/ModernLeanback-1.1.1-release.apk` and its `.sha256` file. The Gradle build rejects a release invocation without the complete signing environment. Debug builds continue to work without any release secrets.
 
 ## Workflow scope
 

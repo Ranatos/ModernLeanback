@@ -1,0 +1,18 @@
+Modern Leanback 1.1.1
+
+- Use the modern Home and Apps interface on all manufacturers; remove the old search/widget/settings UI paths.
+- Keep valid recommendation cards when a notification snapshot lacks artwork.
+- Recognize legacy bitmaps, modern Android Icons and image extras.
+- Add compact, local recommendation diagnostics with counts and connection status.
+- Document the Fire OS 6 recommendation filter and the setup needed for complete artwork.
+
+Fire OS 6 setup
+
+Amazon's com.amazon.device.sale.service filters recommendation delivery and strips stored artwork. Disable it, reboot once and reopen Netflix / Android TV Prime Video to refresh their cards. Jellyfin refreshes automatically. Mantis Home & Debloat's default debloat list includes the service.
+
+adb shell pm grant org.modernleanback.launcher android.permission.WRITE_SECURE_SETTINGS
+adb shell pm disable-user --user 0 com.amazon.device.sale.service
+
+Only tested on Fire TV Stick 4K first generation (mantis / AFTMM), Fire OS 6 / Android 7.1.2. The APK requires Android 5.1 / API 22 or newer; other Android TV devices remain untested.
+
+Use the same release signing key as version 1.1 for an in-place update with app data retained.
