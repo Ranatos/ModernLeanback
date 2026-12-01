@@ -20,6 +20,7 @@ import android.media.session.PlaybackState
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import androidx.preference.PreferenceManager
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import com.amazon.tv.leanbacklauncher.R
@@ -81,11 +82,14 @@ internal class LauncherRecommendations(context: Context) {
         val titles = try {
             Jellyfin.resume(app, session)
         } catch (error: HttpStatus) {
+            Log.w("JellyfinCards", "Resume request failed: HTTP ${error.status}")
             if (error.status == 401 || error.status == 403) clearJellyfin(app)
             return
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w("JellyfinCards", "Resume request failed: ${error.javaClass.simpleName}")
             return
         }
+        Log.i("JellyfinCards", "Resume snapshot: items=${titles.size}")
         if (Jellyfin.session(app) != session || !runnable()) return
         publishJellyfin(session, launch, JELLYFIN_TAG, titles, 7000)
         val preferences = PreferenceManager.getDefaultSharedPreferences(app)

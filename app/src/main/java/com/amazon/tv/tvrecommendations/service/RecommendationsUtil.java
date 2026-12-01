@@ -4,6 +4,10 @@ import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.Icon;
+import android.os.Build;
 import android.graphics.Matrix;
 import android.graphics.drawable.BitmapDrawable;
 import android.net.ConnectivityManager;
@@ -19,6 +23,41 @@ import com.amazon.tv.tvrecommendations.TvRecommendation;
 public class RecommendationsUtil {
     public static boolean isRecommendation(StatusBarNotification sbn) {
         return !(sbn == null || sbn.getNotification() == null || !TextUtils.equals(sbn.getNotification().category, "recommendation"));
+    }
+
+    /** Normalize modern Icon/extra artwork for the legacy recommendation renderer. */
+    public static void restoreLargeIcon(Context context, Notification notification) {
+        if (notification.largeIcon != null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= 23 && notification.getLargeIcon() != null) {
+                notification.largeIcon = bitmapFromArtwork(context, notification.getLargeIcon());
+            }
+            if (notification.largeIcon == null && notification.extras != null) {
+                for (String key : new String[]{Notification.EXTRA_LARGE_ICON, Notification.EXTRA_LARGE_ICON_BIG,
+                        Notification.EXTRA_PICTURE}) {
+                    notification.largeIcon = bitmapFromArtwork(context, notification.extras.get(key));
+                    if (notification.largeIcon != null) break;
+                }
+            }
+        } catch (RuntimeException error) {
+            // A missing image must never discard otherwise usable recommendation metadata.
+        }
+    }
+
+    private static Bitmap bitmapFromArtwork(Context context, Object artwork) {
+        if (artwork instanceof Bitmap) return (Bitmap) artwork;
+        Drawable drawable = artwork instanceof Drawable ? (Drawable) artwork : null;
+        if (Build.VERSION.SDK_INT >= 23 && artwork instanceof Icon) {
+            drawable = ((Icon) artwork).loadDrawable(context);
+        }
+        if (drawable instanceof BitmapDrawable) return ((BitmapDrawable) drawable).getBitmap();
+        if (drawable == null) return null;
+        int width = Math.min(1920, Math.max(1, drawable.getIntrinsicWidth()));
+        int height = Math.min(1080, Math.max(1, drawable.getIntrinsicHeight()));
+        Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        drawable.setBounds(0, 0, width, height);
+        drawable.draw(new Canvas(bitmap));
+        return bitmap;
     }
 
     public static boolean isInPartnerRow(Context context, StatusBarNotification sbn) {
@@ -99,6 +138,7 @@ public class RecommendationsUtil {
         int progressMax = 0, progress = 0;
 
         int color = notification.color;
+        restoreLargeIcon(context, notification);
         Bitmap localBitmap = notification.largeIcon;
 
 // FIXME

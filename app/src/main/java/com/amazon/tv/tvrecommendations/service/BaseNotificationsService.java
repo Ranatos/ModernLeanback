@@ -94,7 +94,10 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
         StatusBarNotification[] ret = null;
         if (this.mManager.isConnectedToNotificationService()) {
             try {
-                ret = getActiveNotifications(keySet); // 0
+                ret = getActiveNotifications(keySet);
+                if (ret != null) for (StatusBarNotification item : ret) {
+                    RecommendationsUtil.restoreLargeIcon(this, item.getNotification());
+                }
             } catch (SecurityException e) {
                 Log.d(this.mTag, "Exception fetching notification", e);
             }
@@ -121,6 +124,13 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
             try {
                 // Android 7 unpacks notification bitmaps inside this call.
                 snapshot = getActiveNotifications();
+                if (snapshot != null) {
+                    for (StatusBarNotification item : snapshot) {
+                        if (RecommendationsUtil.isRecommendation(item)) {
+                            RecommendationsUtil.restoreLargeIcon(this, item.getNotification());
+                        }
+                    }
+                }
             } catch (RuntimeException error) {
                 Log.w(mTag, "Unable to read recommendation snapshot", error);
                 mMainHandler.post(() -> finishNotificationFetch(generation, null));
@@ -174,15 +184,25 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
     protected void onFetchExistingNotifications(StatusBarNotification[] notifications) {
         // if (BuildConfig.DEBUG) Log.d(this.mTag, " onFetchExistingNotifications +++ resetNotifications +++");
         this.mManager.resetNotifications();
+        int categories = 0;
+        int legacyArtwork = 0;
+        int modernArtwork = 0;
         for (StatusBarNotification sbn : notifications) {
-            // Ignore malformed recommendation cards without cancelling unrelated notifications.
-            if (RecommendationsUtil.isRecommendation(sbn) && sbn.getNotification().largeIcon != null) {
+            if (RecommendationsUtil.isRecommendation(sbn)) {
+                categories++;
+                if (sbn.getNotification().largeIcon != null) legacyArtwork++;
+                if (VERSION.SDK_INT >= 23 && sbn.getNotification().getLargeIcon() != null) modernArtwork++;
+            }
+            // Artwork can be omitted from a system snapshot. Keep the card and resolve its image on demand.
+            if (RecommendationsUtil.isRecommendation(sbn)) {
                 this.mManager.addNotification(sbn);
                 // if (BuildConfig.DEBUG) Log.d(this.mTag, " onFetchExistingNotifications +++ isRecommendation: ADD +++ " + i);
             } else if (RecommendationsUtil.isCaptivePortal(getApplicationContext(), sbn)) {
                 this.mManager.addCaptivePortalNotification(sbn);
             }
         }
+        Log.i(mTag, "Recommendation snapshot: total=" + notifications.length + ", categories=" + categories
+                + ", legacyArtwork=" + legacyArtwork + ", modernArtwork=" + modernArtwork);
     }
 
     public void onListenerConnected() {
@@ -192,7 +212,6 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
         } else if (VERSION.SDK_INT >= 21) {
             requestListenerHints(1);
         }
-        // todo setOnNotificationPostedTrim(1);
         this.mManager.sendConnectionStatus(true);
     }
 
@@ -227,6 +246,7 @@ public abstract class BaseNotificationsService extends NotificationListenerServi
         }
         // sbn.getUser().equals(this.mCurrentUser)
         if (RecommendationsUtil.isRecommendation(sbn)) {
+            RecommendationsUtil.restoreLargeIcon(this, sbn.getNotification());
             this.mManager.addNotification(sbn);
         }
         if (RecommendationsUtil.isCaptivePortal(getApplicationContext(), sbn)) {

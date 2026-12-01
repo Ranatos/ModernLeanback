@@ -47,9 +47,10 @@ For notification recommendations on Fire OS, grant notification access in device
 
 ```sh
 adb shell pm grant org.modernleanback.launcher android.permission.WRITE_SECURE_SETTINGS
+adb shell pm disable-user --user 0 com.amazon.device.sale.service
 ```
 
-Restart Modern Leanback afterwards. Ordinary app launching does not require this permission.
+On Fire OS 6, Amazon's `com.amazon.device.sale.service` receives recommendation artwork through a system allowlist; Fire OS then removes those images from stored notifications and filters live delivery to other launchers. Disable that service as shown above and reboot the stick once. Open Netflix and the Android TV Prime app again so they can publish fresh cards; Jellyfin refreshes automatically. A launcher restart cannot recover artwork already stripped from old notifications. Ordinary app launching does not require this setup. See [Fire OS recommendation troubleshooting](docs/FIRE-OS-RECOMMENDATIONS.md) for the cause, verification and reversal.
 
 ## Build
 

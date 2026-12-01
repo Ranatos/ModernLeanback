@@ -347,6 +347,7 @@ class RecommendationsManager implements Ranker.RankingListener {
     }
 
     private void startIfReady(RemoteCallbackList<IRecommendationsClient> clients, RemoteCallbackList<IRecommendationsClient> partnerClients) {
+        Log.i(this.mTag, "Recommendation state: " + diagnosticState());
         //if (BuildConfig.DEBUG)
         //    Log.d(this.mTag, "startIfReady:\n\tmRankerReady=" + this.mRankerReady + "\n\tmConnectedToNotificationService=" + this.mConnectedToNotificationService + "\n\tmClients.getRegisteredCallbackCount()=" + this.mClientHandler.getRegisteredClientCount() + "\n\tmStarted=" + this.mStarted);
         if (this.mRankerReady && this.mConnectedToNotificationService && this.mClientHandler.getRegisteredClientCount() != 0) {
@@ -614,6 +615,8 @@ class RecommendationsManager implements Ranker.RankingListener {
                     }
                 }
             }
+            Log.i(this.mTag, "Recommendation batch: received=" + postedBatch.size()
+                    + ", changes=" + changes.size() + ", " + diagnosticState());
             postRecommendationChangesToClients(clients, changes);
             logRankedAction();
         }
@@ -943,6 +946,14 @@ class RecommendationsManager implements Ranker.RankingListener {
 
     public void sendConnectionStatus(boolean connected) {
         this.mClientHandler.enqueueConnectionStatus(connected);
+    }
+
+    public String diagnosticState() {
+        int cards = 0;
+        for (ArrayList<StatusBarNotification> items : mPackageToRecSet.values()) cards += items.size();
+        return "rankerReady=" + mRankerReady + ", listenerConnected=" + mConnectedToNotificationService
+                + ", started=" + mStarted + ", clients=" + mClientHandler.getRegisteredClientCount()
+                + ", cachedPackages=" + mPackageToRecSet.size() + ", cachedCards=" + cards;
     }
 
     public void addNotification(StatusBarNotification sbn) {

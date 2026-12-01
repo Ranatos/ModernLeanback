@@ -133,6 +133,11 @@ public abstract class BaseRecommendationsService extends Service {
         //}
     }
 
+    @Override
+    protected void dump(java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {
+        writer.println("Recommendation diagnostics: " + mManager.diagnosticState());
+    }
+
     private boolean isSystemUid(int uid) {
         PackageManager pm = getPackageManager();
         String[] packages = pm.getPackagesForUid(uid);
