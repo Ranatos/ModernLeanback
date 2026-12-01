@@ -192,7 +192,6 @@
     <string name="pref_show_location" translatable="false">show_location</string>
     <string name="pref_use_current_location" translatable="false">use_current_location</string>
     <string name="pref_user_location" translatable="false">user_location</string>
-    <string name="pref_weather_apikey" translatable="false">weather_apikey</string>
     <string name="pref_max_apps_rows" translatable="false">max_apps_rows</string>
     <string name="pref_max_apps" translatable="false">max_apps</string>
     <string name="pref_max_favorites_rows" translatable="false">max_favorites_rows</string>
@@ -275,7 +274,6 @@ or recommendations will not work properly."</string>
     <string name="videos_row_title">Show Videos Row</string>
     <string name="wallpaper_title">Default Wallpaper</string>
     <string name="wallpaper_choose">Put wallpaper image to storage directory root and select here</string>
-    <string name="weather_apikey_title">OpenWeatherMap API Key</string>
     <string name="weather_hilotemp">%1$s–%2$s %3$s</string>
     <string name="weather_home_title">Weather Preferences</string>
     <string name="weather_home_description">Local weather and forecast on Home screen</string>

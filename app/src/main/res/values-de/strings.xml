@@ -218,7 +218,6 @@ Rufe die Einstellungen auf, um sie zu aktivieren"</string>
     <string name="videos_row_title">Video-Leiste anzeigen</string>
     <string name="wallpaper_choose">Lege das Bild im Hauptverzeichnis des Speichers ab und wähle es hier aus.</string>
     <string name="wallpaper_title">Standardhintergrund</string>
-    <string name="weather_apikey_title">API-Schlüssel für OpenWeatherMap</string>
     <string name="weather_hilotemp">%1$s–%2$s %3$s</string>
     <string name="weather_home_description">Lokales Wetter und Vorhersage auf dem Startbildschirm</string>
     <string name="weather_home_title">Wettereinstellungen</string>
