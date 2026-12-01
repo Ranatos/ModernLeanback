@@ -14,8 +14,8 @@ import android.widget.ImageButton
 
 @Suppress("DEPRECATION")
 internal class HomeConnectionStatus(private val activity: MainActivity) {
-    private val wifi = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-    private val connectivity = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val wifi = activity.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val connectivity = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val bluetooth = (activity.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
     private var wifiButton: ImageButton? = null
     private var bluetoothButton: ImageButton? = null
@@ -66,9 +66,11 @@ internal class HomeConnectionStatus(private val activity: MainActivity) {
 
     private fun update() {
         wifiButton?.takeIf { it.visibility == View.VISIBLE }?.apply {
-            val info = wifi.connectionInfo
-            val connected = wifi.isWifiEnabled &&
-                connectivity.getNetworkInfo(ConnectivityManager.TYPE_WIFI)?.isConnected == true
+            val wifiEnabled = try { wifi?.isWifiEnabled == true } catch (_: SecurityException) { false }
+            val info = try { wifi?.connectionInfo } catch (_: SecurityException) { null }
+            val connected = wifiEnabled && try {
+                connectivity?.getNetworkInfo(ConnectivityManager.TYPE_WIFI)?.isConnected == true
+            } catch (_: SecurityException) { false }
             if (connected && info != null) {
                 val level = WifiManager.calculateSignalLevel(info.rssi, WIFI_ICONS.size)
                 setImageResource(WIFI_ICONS[level])
@@ -76,7 +78,7 @@ internal class HomeConnectionStatus(private val activity: MainActivity) {
             } else {
                 setImageResource(R.drawable.home_material_wifi_off)
                 contentDescription = activity.getString(
-                    if (wifi.isWifiEnabled) R.string.home_wifi_disconnected else R.string.home_wifi_disabled
+                    if (wifiEnabled) R.string.home_wifi_disconnected else R.string.home_wifi_disabled
                 )
             }
         }

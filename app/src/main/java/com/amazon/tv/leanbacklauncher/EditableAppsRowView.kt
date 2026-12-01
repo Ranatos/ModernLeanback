@@ -152,7 +152,6 @@ class EditableAppsRowView @JvmOverloads constructor(
         get() = true
 //        get() { // disable EditMode for Settings
 //            val adapter = adapter
-//            return adapter !is SettingsAdapter
 //        }
 
     override fun onSelectedChanged(bannerView: BannerView, selected: Boolean) {

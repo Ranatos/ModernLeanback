@@ -573,7 +573,6 @@ open class AppsAdapter(
             mAppTypes.contains(AppCategory.MUSIC) -> RowType.MUSIC
             mAppTypes.contains(AppCategory.GAME) -> RowType.GAMES
             this is FavoritesAdapter -> RowType.FAVORITES
-            this is SettingsAdapter -> RowType.SETTINGS // TODO
             else -> null
         }
     }

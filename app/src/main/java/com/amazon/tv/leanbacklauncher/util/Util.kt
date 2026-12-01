@@ -2,7 +2,6 @@ package com.amazon.tv.leanbacklauncher.util
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender.SendIntentException
@@ -141,32 +140,6 @@ object Util {
             )
         }
         return System.currentTimeMillis()
-    }
-
-    fun getWidgetId(ctx: Context?): Int {
-        return PreferenceManager.getDefaultSharedPreferences(ctx).getInt("widget_id", 0)
-    }
-
-    fun getWidgetComponentName(ctx: Context?): ComponentName? {
-        val name = PreferenceManager.getDefaultSharedPreferences(ctx)
-            .getString("widget_component_name", null)
-        return if (TextUtils.isEmpty(name)) {
-            null
-        } else ComponentName.unflattenFromString(name!!)
-    }
-
-    fun setWidget(ctx: Context?, id: Int, name: ComponentName?) {
-        if (id == 0 || name == null) {
-            clearWidget(ctx)
-        } else {
-            PreferenceManager.getDefaultSharedPreferences(ctx).edit().putInt("widget_id", id)
-                .putString("widget_component_name", name.flattenToString()).apply()
-        }
-    }
-
-    fun clearWidget(ctx: Context?) {
-        PreferenceManager.getDefaultSharedPreferences(ctx).edit().remove("widget_id")
-            .remove("widget_component_name").apply()
     }
 
     @JvmStatic

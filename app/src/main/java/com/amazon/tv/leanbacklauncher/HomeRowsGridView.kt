@@ -10,7 +10,6 @@ import android.animation.ObjectAnimator
 import android.os.SystemClock
 import androidx.leanback.widget.VerticalGridView
 import androidx.recyclerview.widget.RecyclerView
-import com.amazon.tv.leanbacklauncher.util.Util
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowPreferences
 import kotlin.math.ceil
 
@@ -18,7 +17,6 @@ import kotlin.math.ceil
 class HomeRowsGridView @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyle: Int = 0
 ) : VerticalGridView(context, attrs, defStyle) {
-    private val modernHome = Util.isAmazonDev(context)
     private var previousTops: Map<View, Float>? = null
     private var pendingDraw = false
     private var scrolledSinceCapture = 0
@@ -76,25 +74,23 @@ class HomeRowsGridView @JvmOverloads constructor(
     }
 
     init {
-        if (modernHome) {
-            val tileHeight = maxOf(resources.getDimension(R.dimen.home_app_tile_height),
-                resources.getDimension(R.dimen.banner_height)) * RowPreferences.getBannersSize(context) / 100f
-            val zoom = resources.getFraction(R.fraction.lb_focus_zoom_factor_medium, 1, 1)
-            val focusOverhang = ceil(tileHeight * (zoom - 1f).coerceAtLeast(0f) / 2f).toInt()
-            val bottomClearance = resources.getDimensionPixelSize(R.dimen.home_viewport_fade_bottom) +
-                focusOverhang + ceil(2f * resources.displayMetrics.density).toInt()
-            // This is one inset at the end of the outer list, never extra spacing between rows.
-            setPaddingRelative(paddingStart, paddingTop, paddingEnd, maxOf(paddingBottom, bottomClearance))
-            setSmoothScrollByBehavior(object : androidx.leanback.widget.BaseGridView.SmoothScrollByBehavior {
-                override fun configSmoothScrollByDuration(dx: Int, dy: Int): Int = focusDuration.toInt()
-                override fun configSmoothScrollByInterpolator(dx: Int, dy: Int) = AccelerateDecelerateInterpolator()
-            })
-        }
+        val tileHeight = maxOf(resources.getDimension(R.dimen.home_app_tile_height),
+            resources.getDimension(R.dimen.banner_height)) * RowPreferences.getBannersSize(context) / 100f
+        val zoom = resources.getFraction(R.fraction.lb_focus_zoom_factor_medium, 1, 1)
+        val focusOverhang = ceil(tileHeight * (zoom - 1f).coerceAtLeast(0f) / 2f).toInt()
+        val bottomClearance = resources.getDimensionPixelSize(R.dimen.home_viewport_fade_bottom) +
+            focusOverhang + ceil(2f * resources.displayMetrics.density).toInt()
+        // This is one inset at the end of the outer list, never extra spacing between rows.
+        setPaddingRelative(paddingStart, paddingTop, paddingEnd, maxOf(paddingBottom, bottomClearance))
+        setSmoothScrollByBehavior(object : androidx.leanback.widget.BaseGridView.SmoothScrollByBehavior {
+            override fun configSmoothScrollByDuration(dx: Int, dy: Int): Int = focusDuration.toInt()
+            override fun configSmoothScrollByInterpolator(dx: Int, dy: Int) = AccelerateDecelerateInterpolator()
+        })
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val vertical = event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-        if (modernHome && vertical && event.action == KeyEvent.ACTION_DOWN) {
+        if (vertical && event.action == KeyEvent.ACTION_DOWN) {
             beginFocusTransition()
         }
         val handled = super.dispatchKeyEvent(event)
@@ -107,7 +103,7 @@ class HomeRowsGridView @JvmOverloads constructor(
     }
 
     fun beginFocusTransition() {
-        if (!modernHome || previousTops != null) return
+        if (previousTops != null) return
         capturePositions()
         if (!pendingDraw) {
             pendingDraw = true
@@ -139,12 +135,11 @@ class HomeRowsGridView @JvmOverloads constructor(
 
     override fun requestChildFocus(child: View?, focused: View?) {
         // Repeated requests inside the same row must not cancel/restart its in-flight motion.
-        if (modernHome && child !== focusedChild) beginFocusTransition()
+        if (child !== focusedChild) beginFocusTransition()
         super.requestChildFocus(child, focused)
-        if (modernHome) {
-            removeCallbacks(ensureExpandedRowVisible)
-            postOnAnimation(ensureExpandedRowVisible)
-        }
+        removeCallbacks(ensureExpandedRowVisible)
+        postOnAnimation(ensureExpandedRowVisible)
+
         if (previousTops != null && !pendingDraw) {
             pendingDraw = true
             viewTreeObserver.addOnPreDrawListener(transitionDraw)
@@ -154,7 +149,7 @@ class HomeRowsGridView @JvmOverloads constructor(
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         super.onLayout(changed, left, top, right, bottom)
-        if (modernHome && hasFocus()) {
+        if (hasFocus()) {
             val row = focusedChild
             if (row !== checkedFocusRow || row?.height != checkedFocusHeight) {
                 checkedFocusRow = row

@@ -4,7 +4,6 @@ import android.util.SparseArray
 import java.util.*
 
 enum class RowType(val code: Int) {
-    SEARCH(0),
     NOTIFICATIONS(1),
     PARTNER(2),
     APPS(3),

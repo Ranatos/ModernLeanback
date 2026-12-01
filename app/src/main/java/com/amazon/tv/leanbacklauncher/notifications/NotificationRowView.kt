@@ -14,17 +14,14 @@ class NotificationRowView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyle: Int = 0
 ) : ActiveItemsRowView(context, attrs, defStyle) {
-    var compactMediaLayout = false
     private var targetContentHeight = -1
     private val rowFocusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
-        if (compactMediaLayout) {
-            val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
-            val target = if (hasFocus()) RecView.reservedRowHeight(context) else imageHeight
-            if (target != targetContentHeight) {
-                targetContentHeight = target
-                // Final geometry is measured once; HomeRowsGridView animates direct jumps.
-                requestLayout()
-            }
+        val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)
+        val target = if (hasFocus()) RecView.reservedRowHeight(context) else imageHeight
+        if (target != targetContentHeight) {
+            targetContentHeight = target
+            // Final geometry is measured once; HomeRowsGridView animates direct jumps.
+            requestLayout()
         }
     }
 
@@ -40,10 +37,6 @@ class NotificationRowView @JvmOverloads constructor(
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        if (!compactMediaLayout) {
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-            return
-        }
         // Leanback's horizontal grid cannot infer a reliable cross-axis size from wrap_content.
         // Supply final row geometry explicitly; only the active row reserves metadata space.
         val imageHeight = resources.getDimensionPixelSize(R.dimen.notif_card_img_height)

@@ -11,13 +11,11 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.widget.FrameLayout
-import com.amazon.tv.leanbacklauncher.util.Util
 
 /** Fade only the scrolling content into the unchanged backdrop, then clip it below the tabs. */
 class ViewportEdgeLayout @JvmOverloads constructor(
     context: Context, attrs: AttributeSet? = null, defStyle: Int = 0
 ) : FrameLayout(context, attrs, defStyle) {
-    private val enabled = Util.isAmazonDev(context)
     private val topInset = resources.getDimension(R.dimen.home_navigation_height)
     private val topBand = resources.getDimension(R.dimen.home_viewport_fade_top)
     private val bottomBand = resources.getDimension(R.dimen.home_viewport_fade_bottom)
@@ -35,7 +33,7 @@ class ViewportEdgeLayout @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        if (!enabled || height <= topInset + topBand + bottomBand) {
+        if (height <= topInset + topBand + bottomBand) {
             super.dispatchDraw(canvas)
             return
         }

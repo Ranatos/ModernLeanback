@@ -16,9 +16,6 @@
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission
-        android:name="android.permission.BIND_APPWIDGET"
-        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.BROADCAST_STICKY" />
     <uses-permission
         android:name="android.permission.CHANGE_COMPONENT_ENABLED_STATE"
@@ -95,21 +92,7 @@
         </activity>
 
         <activity
-            android:name="com.amazon.tv.leanbacklauncher.settings.LegacyHomeScreenSettingsActivity"
-            android:configChanges="keyboard|keyboardHidden|navigation"
-            android:enabled="@bool/full_screen_settings_enabled"
-            android:excludeFromRecents="true"
-            android:theme="@style/Theme.Settings.Legacy"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="${applicationId}.SETTINGS" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <activity
             android:name="com.amazon.tv.leanbacklauncher.settings.SettingsActivity"
-            android:enabled="@bool/side_panel_settings_enabled"
             android:excludeFromRecents="true"
             android:icon="@drawable/ic_settings_launcher"
             android:label="@string/launcher_settings"

@@ -9,7 +9,6 @@ import android.os.Handler;
 import android.os.Message;
 import android.os.RemoteException;
 import android.util.Log;
-import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -44,9 +43,7 @@ public class NotificationsAdapter extends NotificationsServiceAdapter<Notificati
     // private boolean mHasNowPlayingCard;
     private final int mImpressionDelay;
     private final Handler mImpressionHandler = new ImpressionHandler(this);
-    private final LayoutInflater mInflater;
     private boolean mIsIdle;
-    private final boolean mLegacyRecommendationLayoutSupported;
     // private final NowPlayCardListener mNowPlayCardListener;
     //private NowPlayingCardData mNowPlayingData;
     //private long mNowPlayingPosMs;
@@ -357,9 +354,7 @@ public class NotificationsAdapter extends NotificationsServiceAdapter<Notificati
         setForYouRow(forYou);
         // this.mNowPlayCardListener = new NowPlayCardListener(context);
         this.mImpressionDelay = context.getResources().getInteger(R.integer.impression_delay);
-        this.mInflater = (LayoutInflater) this.mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE);
         this.mRichRecommendationViewSupported = LauncherConfiguration.getInstance().isRichRecommendationViewEnabled();
-        this.mLegacyRecommendationLayoutSupported = LauncherConfiguration.getInstance().isLegacyRecommendationLayoutEnabled();
         this.mGlideRequestManager = Glide.with(this.mContext);
         this.mGlideOptions = new RequestOptions()
                 .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
@@ -485,8 +480,6 @@ public class NotificationsAdapter extends NotificationsServiceAdapter<Notificati
     protected View createRecommendationCardView(ViewGroup parent) {
         if (!this.mRichRecommendationViewSupported) {
             throw new UnsupportedOperationException("Unsupported device capabilities");
-        } else if (this.mLegacyRecommendationLayoutSupported) {
-            return this.mInflater.inflate(R.layout.notification_card, parent, false);
         } else {
             return new RecCardView(parent.getContext());
         }

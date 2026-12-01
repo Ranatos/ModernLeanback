@@ -74,18 +74,12 @@ class WallpaperInstaller private constructor(context: Context) {
                     systemBg = Drawable.createFromPath(file.path)
                 }
             }
-            // A neutral cinematic surface is the default on Fire TV; custom images retain precedence.
-            val googleTvDefault = systemBg == null && com.amazon.tv.leanbacklauncher.util.Util.isAmazonDev(mContext)
-            if (systemBg == null) systemBg =
-                if (googleTvDefault) ResourcesCompat.getDrawable(resources, R.drawable.bg_google_tv, null)
-                else
-                if (Build.BRAND == "Amazon" && Build.VERSION.RELEASE == "7.1.2") {
-                    ResourcesCompat.getDrawable(resources, R.drawable.bg_ftv_blue, null)
-                } else if (Build.BRAND == "Amazon" && Build.VERSION.RELEASE == "9") {
-                    ResourcesCompat.getDrawable(resources, R.drawable.bg_ftv_gray, null)
-                } else ResourcesCompat.getDrawable(resources, R.drawable.bg_default, null)
+            // Shared default on every device; custom images retain precedence.
+            val googleTvDefault = systemBg == null
+            if (googleTvDefault) {
+                systemBg = ResourcesCompat.getDrawable(resources, R.drawable.bg_google_tv, null)
+            }
 
-            // ContextCompat.getDrawable(mContext, R.drawable.bg_default)
             val intrinsicWidth = systemBg?.intrinsicWidth?.takeIf { it > 0 } ?: 1920
             val intrinsicHeight = systemBg?.intrinsicHeight?.takeIf { it > 0 } ?: 1080
             var wallpaperWidth = getDisplayMetrics(mContext).widthPixels

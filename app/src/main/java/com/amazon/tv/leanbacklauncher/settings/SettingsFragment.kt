@@ -125,7 +125,6 @@ class LauncherSettingsFragment : LeanbackPreferenceFragmentCompat() {
 
         for (key in listOf(HomeAppearance.SHOW_WIFI, HomeAppearance.SHOW_BLUETOOTH)) {
             findPreference<Preference>(key)?.apply {
-                isVisible = Util.isAmazonDev(requireContext())
                 setOnPreferenceChangeListener { _, _ ->
                     SettingsFragment.needRestartHome = true
                     true
@@ -457,7 +456,6 @@ class BannersPreferenceFragment : LeanbackPreferenceFragmentCompat() {
         setPreferencesFromResource(R.xml.banners_prefs, rootKey)
         for (key in listOf(HomeAppearance.APP_SHAPE, HomeAppearance.RECOMMENDATION_SHAPE)) {
             findPreference<ListPreference>(key)?.apply {
-                isVisible = Util.isAmazonDev(requireContext())
                 setOnPreferenceChangeListener { _, _ ->
                     SettingsFragment.needRestartHome = true
                     true
@@ -489,10 +487,9 @@ class AppRowsPreferenceFragment : LeanbackPreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         // Load the prefs from an XML resource
         setPreferencesFromResource(R.xml.rows_prefs, rootKey)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Util.isAmazonDev(requireContext())) {
-            val ps = findPreference<PreferenceScreen>("rows_prefs")
-            ps?.removePreferenceRecursively(getString(R.string.pref_enable_recommendations_row))
-        }
+        // Continue watching and For you each have their own source settings.
+        findPreference<PreferenceScreen>("rows_prefs")
+            ?.removePreferenceRecursively(getString(R.string.pref_enable_recommendations_row))
     }
 
     override fun onPreferenceTreeClick(preference: Preference?): Boolean {

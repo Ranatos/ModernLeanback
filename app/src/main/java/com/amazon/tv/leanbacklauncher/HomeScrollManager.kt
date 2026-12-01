@@ -1,19 +1,10 @@
 package com.amazon.tv.leanbacklauncher
 
 import android.content.Context
-import android.view.View
-import android.view.ViewGroup
-import androidx.recyclerview.widget.RecyclerView
-import com.amazon.tv.leanbacklauncher.animation.ParticipatesInScrollAnimation
-import com.amazon.tv.leanbacklauncher.util.Util
 import java.util.*
-import kotlin.math.abs
 
-class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerView) {
-    private var mAnimationsEnabled = true
-    private val keepFocusAnimations = Util.isAmazonDev(context)
+class HomeScrollManager(context: Context) {
     private var mFractionFromTop = 0f
-    private val mScrollAnimationThreshold: Int
     private val mScrollListeners: ArrayList<HomeScrollFractionListener?> = arrayListOf()
     private var mScrollPosition = 0
     private val mScrollThreshold: Int
@@ -21,7 +12,6 @@ class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerVie
     init {
         val resources = context.resources
         mScrollThreshold = resources.getDimensionPixelOffset(R.dimen.home_scroll_size_search)
-        mScrollAnimationThreshold = resources.getDimensionPixelOffset(R.dimen.home_scroll_animation_threshold)
     }
 
     interface HomeScrollFractionListener {
@@ -44,18 +34,13 @@ class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerVie
         }
     }
 
-    fun onScrolled(dy: Int, scrollPosition: Int) {
+    fun onScrolled(scrollPosition: Int) {
         if (mScrollPosition != scrollPosition) {
             mScrollPosition = scrollPosition
             mFractionFromTop = if (mScrollThreshold > 0) {
                 0.0f.coerceAtLeast(1.0f.coerceAtMost(Math.abs(mScrollPosition.toFloat() / mScrollThreshold.toFloat())))
             } else {
                 0.0f
-            }
-            val shouldAnimate = abs(dy) <= mScrollAnimationThreshold
-            if (!keepFocusAnimations && shouldAnimate != mAnimationsEnabled) {
-                mAnimationsEnabled = shouldAnimate
-                adjustAnimationsEnabledState(mRecyclerView)
             }
             updateListeners()
         }
@@ -64,24 +49,6 @@ class HomeScrollManager(context: Context, private val mRecyclerView: RecyclerVie
     private fun updateListeners() {
         for (i in mScrollListeners.indices) {
             mScrollListeners[i]!!.onScrollPositionChanged(mScrollPosition, mFractionFromTop)
-        }
-    }
-
-    fun onScrollStateChanged(newState: Int) {
-        if (keepFocusAnimations) return
-        mAnimationsEnabled = newState == 0
-        adjustAnimationsEnabledState(mRecyclerView)
-    }
-
-    private fun adjustAnimationsEnabledState(view: View) {
-        if (view is ParticipatesInScrollAnimation) {
-            (view as ParticipatesInScrollAnimation).setAnimationsEnabled(mAnimationsEnabled)
-        }
-        if (view is ViewGroup) {
-            val count = view.childCount
-            for (i in 0 until count) {
-                adjustAnimationsEnabledState(view.getChildAt(i))
-            }
         }
     }
 }

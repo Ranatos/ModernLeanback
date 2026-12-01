@@ -4,23 +4,16 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
 import android.app.AlarmManager
-import android.app.LoaderManager
 import android.app.PendingIntent
 import android.app.PendingIntent.FLAG_NO_CREATE
-import android.appwidget.AppWidgetHost
-import android.appwidget.AppWidgetHostView
-import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.Loader
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.graphics.PorterDuff
 import android.graphics.Rect
-import android.graphics.drawable.Drawable
 import android.media.tv.TvContract
 import android.os.Build
 import android.os.Bundle
@@ -36,9 +29,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.OnHierarchyChangeListener
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import android.view.accessibility.AccessibilityManager
-import android.view.animation.LinearInterpolator
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatImageView
@@ -55,7 +46,6 @@ import com.amazon.tv.firetv.leanbacklauncher.util.FireTVUtils
 import com.amazon.tv.firetv.leanbacklauncher.util.SettingsUtil.SettingsType
 import com.amazon.tv.firetv.leanbacklauncher.apps.RowType
 import com.amazon.tv.firetv.tvrecommendations.NotificationListenerMonitor
-import com.amazon.tv.leanbacklauncher.SearchOrbView.SearchLaunchListener
 import com.amazon.tv.leanbacklauncher.animation.AnimatorLifecycle
 import com.amazon.tv.leanbacklauncher.animation.AnimatorLifecycle.OnAnimationFinishedListener
 import com.amazon.tv.leanbacklauncher.animation.EditModeMassFadeAnimator
@@ -81,14 +71,10 @@ import com.amazon.tv.leanbacklauncher.notifications.NotificationCardView
 import com.amazon.tv.leanbacklauncher.notifications.NotificationRowView
 import com.amazon.tv.leanbacklauncher.notifications.NotificationRowView.NotificationRowListener
 import com.amazon.tv.leanbacklauncher.notifications.NotificationsAdapter
-import com.amazon.tv.leanbacklauncher.settings.LegacyHomeScreenSettingsActivity
 import com.amazon.tv.leanbacklauncher.settings.SettingsActivity
 import com.amazon.tv.leanbacklauncher.util.OpenWeatherIcons
 import com.amazon.tv.leanbacklauncher.util.Partner
-import com.amazon.tv.leanbacklauncher.util.TvSearchIconLoader
-import com.amazon.tv.leanbacklauncher.util.TvSearchSuggestionsLoader
 import com.amazon.tv.leanbacklauncher.util.Util
-import com.amazon.tv.leanbacklauncher.util.breath
 import com.amazon.tv.leanbacklauncher.wallpaper.LauncherWallpaper
 import com.amazon.tv.leanbacklauncher.wallpaper.WallpaperInstaller
 import com.amazon.tv.leanbacklauncher.widget.EditModeView
@@ -168,7 +154,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     private var homeConnectionStatus: HomeConnectionStatus? = null
     private var mHomeScreenView: HomeScreenView? = null
     private var mNotificationsView: NotificationRowView? = null
-    private var mAppWidgetHostView: AppWidgetHostView? = null
 
     // Adapters
     var homeAdapter: HomeScreenAdapter? = null
@@ -176,8 +161,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     private var mRecommendationsAdapter: NotificationsAdapter? = null
 
     // Services
-    private var mAppWidgetHost: AppWidgetHost? = null
-    private var mAppWidgetManager: AppWidgetManager? = null
     private var mContentResolver: ContentResolver? = null
     private var mEventLogger: LeanbackLauncherEventLogger? = null
     private var mAccessibilityManager: AccessibilityManager? = null
@@ -305,8 +288,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                     }
 
                     6 -> {
-                        activity.addWidget(true)
-                        //if (BuildConfig.DEBUG) Log.d(TAG, "msg(6) addWidget(refresh: true)")
+                        activity.bindHomeStatus()
                         return
                     }
 
@@ -322,36 +304,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
     }
 
-    private val mSearchIconCallbacks: LoaderManager.LoaderCallbacks<Drawable> =
-        object : LoaderManager.LoaderCallbacks<Drawable> {
-            override fun onCreateLoader(id: Int, args: Bundle?): Loader<Drawable> {
-                return TvSearchIconLoader(this@MainActivity.applicationContext)
-            }
-
-            override fun onLoadFinished(loader: Loader<Drawable>, data: Drawable?) {
-                homeAdapter?.onSearchIconUpdate(data)
-            }
-
-            override fun onLoaderReset(loader: Loader<Drawable>) {
-                homeAdapter?.onSearchIconUpdate(null)
-            }
-        }
-
-    private val mSearchSuggestionsCallbacks: LoaderManager.LoaderCallbacks<Array<String>> =
-        object : LoaderManager.LoaderCallbacks<Array<String>> {
-            override fun onCreateLoader(id: Int, args: Bundle?): Loader<Array<String>> {
-                return TvSearchSuggestionsLoader(this@MainActivity.applicationContext)
-            }
-
-            override fun onLoadFinished(loader: Loader<Array<String>>, data: Array<String>?) {
-                homeAdapter?.onSuggestionsUpdate(data)
-            }
-
-            override fun onLoaderReset(loader: Loader<Array<String>>) {
-                homeAdapter?.onSuggestionsUpdate(emptyArray())
-            }
-        }
-
     @SuppressLint("WrongConstant")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -362,7 +314,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
         val appContext = applicationContext
         setContentView(R.layout.activity_main)
-        if (Util.isAmazonDev(this)) findViewById<View>(R.id.home_wallpaper_scrim).visibility = View.VISIBLE
+        findViewById<View>(R.id.home_wallpaper_scrim).visibility = View.VISIBLE
 
         if (Partner.get(this).showLiveTvOnStartUp() && checkFirstRunAfterBoot()) {
             val tvIntent = Intent("android.intent.action.VIEW", TvContract.buildChannelUri(0))
@@ -385,10 +337,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
 
         wallpaperView = findViewById(R.id.background_container)
-        mAppWidgetManager = AppWidgetManager.getInstance(appContext)
 
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_APP_WIDGETS))
-            mAppWidgetHost = AppWidgetHost(this, 123)
 
 
 
@@ -402,7 +351,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             itemAlignmentOffset = 0
             itemAlignmentOffsetPercent = BaseGridView.WINDOW_ALIGN_OFFSET_PERCENT_DISABLED
 
-            mScrollManager = HomeScrollManager(this@MainActivity, this).apply {
+            mScrollManager = HomeScrollManager(this@MainActivity).apply {
                 addHomeScrollListener(wallpaperView!!)
             }
             homeAdapter = HomeScreenAdapter(
@@ -442,17 +391,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
                         tag = child.tag as Int
                     }
                     when (tag) {
-                        0 -> {
-                            if (child is SearchOrbView) {
-                                child.setLaunchListener(object : SearchLaunchListener {
-                                    override fun onSearchLaunched() {
-                                        setShyMode(shy = true, changeWallpaper = true)
-                                    }
-                                })
-                            }
-                            addWidget(false)
-                        }
-
                         11 -> {
                             val screen = child.findViewById<HomeScreenView>(R.id.home_screen_messaging)
                             homeAdapter?.forYouAdapter?.setNotificationRowViewFlipper(screen.homeScreenMessaging)
@@ -496,29 +434,23 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
             })
             addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                    mScrollManager?.onScrolled(dy, currentScrollPos)
-                }
-
-                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
-                    mScrollManager?.onScrollStateChanged(newState)
+                    mScrollManager?.onScrolled(currentScrollPos)
                 }
             })
         }
 
-        if (Util.isAmazonDev(this)) {
-            homeConnectionStatus = HomeConnectionStatus(this)
-            mListView?.let { grid ->
-                (grid.layoutParams as ViewGroup.MarginLayoutParams).topMargin =
-                    resources.getDimensionPixelSize(R.dimen.home_navigation_height)
-                grid.focusScrollStrategy = BaseGridView.FOCUS_SCROLL_ITEM
-                grid.setPaddingRelative(grid.paddingStart,
-                    resources.getDimensionPixelSize(R.dimen.home_first_row_top),
-                    grid.paddingEnd, grid.paddingBottom)
-                // HomeRowsGridView handles layout jumps without racing native smooth scrolling.
-                grid.setAnimateChildLayout(false)
-                homeNavigation = HomeNavigation(this, grid)
-                addWidget(false)
-            }
+        homeConnectionStatus = HomeConnectionStatus(this)
+        mListView?.let { grid ->
+            (grid.layoutParams as ViewGroup.MarginLayoutParams).topMargin =
+                resources.getDimensionPixelSize(R.dimen.home_navigation_height)
+            grid.focusScrollStrategy = BaseGridView.FOCUS_SCROLL_ITEM
+            grid.setPaddingRelative(grid.paddingStart,
+                resources.getDimensionPixelSize(R.dimen.home_first_row_top),
+                grid.paddingEnd, grid.paddingBottom)
+            // HomeRowsGridView handles layout jumps without racing native smooth scrolling.
+            grid.setAnimateChildLayout(false)
+            homeNavigation = HomeNavigation(this, grid)
+            bindHomeStatus()
         }
 
         mShyMode = true
@@ -539,8 +471,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         // regiser RefreshHome broadcast ACTION com.amazon.tv.leanbacklauncher.MainActivity
         registerReceiver(mHomeRefreshReceiver, IntentFilter(this.javaClass.name))
 
-        loaderManager.initLoader(0, null, mSearchIconCallbacks)
-        loaderManager.initLoader(1, null, mSearchSuggestionsCallbacks)
 
         // fix int options migrate
         RowPreferences.fixRowPrefs()
@@ -860,7 +790,7 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     private fun resetLauncherState(smooth: Boolean) {
         if (homeNavigation?.showingApps == true) return
         if (BuildConfig.DEBUG) Log.d(TAG, "resetLauncherState(smooth:$smooth)")
-        mScrollManager?.onScrolled(0, 0)
+        mScrollManager?.onScrolled(0)
         mUserInteracted = false
         homeAdapter?.resetRowPositions(smooth)
 
@@ -944,11 +874,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         super.onStart()
         homeConnectionStatus?.start()
         mResetAfterIdleEnabled = false
-        try {
-            mAppWidgetHost?.startListening()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
         setShyMode(!isBackgroundVisibleBehind, true)
 
         wallpaperView?.resetBackground()
@@ -1011,7 +936,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         if (!mHandler.hasMessages(6)) {
             mHandler.sendEmptyMessage(6)
         }
-        homeAdapter?.animateSearchIn()
         for (i in mIdleListeners.indices) {
             mIdleListeners[i].onVisibilityChange(true)
         }
@@ -1104,11 +1028,6 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     override fun onStop() {
         homeConnectionStatus?.stop()
         mResetAfterIdleEnabled = true
-        try {
-            mAppWidgetHost?.stopListening()
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
         mHandler.removeCallbacksAndMessages(null)
         mHandler.sendEmptyMessageDelayed(3, mResetPeriod.toLong())
 
@@ -1226,113 +1145,14 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         startActivity(Intent(this, AppInfoActivity::class.java).putExtra("pkg", packageName))
     }
 
-    private fun addWidget(refresh: Boolean) {
-        val wrapper: ViewGroup? = findViewById<View>(R.id.widget_wrapper) as? LinearLayout?
-        wrapper?.let { wrap ->
-            if (Util.isAmazonDev(this) && wrap.findViewById<View>(R.id.home_status) != null) {
-                homeConnectionStatus?.bind(wrap.findViewById(R.id.home_status))
-                initializeWeather()
-                return
-            }
-            if (refresh || mAppWidgetHostView == null) {
-                wrap.removeAllViews()
-                var success = false
-                var appWidgetId = Util.getWidgetId(this)
-                val appWidgetComp = Partner.get(this).widgetComponentName
-                if (appWidgetComp != null) {
-                    for (appWidgetInfo in mAppWidgetManager!!.installedProviders) {
-                        if (appWidgetComp == appWidgetInfo.provider) {
-                            success = appWidgetId != 0
-                            if (success && appWidgetComp != Util.getWidgetComponentName(this)) {
-                                clearWidget(appWidgetId)
-                                success = false
-                            }
-                            if (!success) {
-                                val width = resources.getDimension(R.dimen.widget_width).toInt()
-                                val height =
-                                    resources.getDimension(R.dimen.widget_height).toInt()
-                                val options = Bundle()
-                                options.putInt("appWidgetMinWidth", width)
-                                options.putInt("appWidgetMaxWidth", width)
-                                options.putInt("appWidgetMinHeight", height)
-                                options.putInt("appWidgetMaxHeight", height)
-                                appWidgetId = mAppWidgetHost?.allocateAppWidgetId() ?: 0
-                                success = mAppWidgetManager?.bindAppWidgetIdIfAllowed(
-                                    appWidgetId,
-                                    appWidgetInfo.provider,
-                                    options
-                                ) == true
-                            }
-                            if (success) {
-                                mAppWidgetHostView =
-                                    mAppWidgetHost?.createView(this, appWidgetId, appWidgetInfo)
-                                mAppWidgetHostView?.setAppWidget(appWidgetId, appWidgetInfo)
-                                wrap.addView(mAppWidgetHostView)
-                                Util.setWidget(this, appWidgetId, appWidgetInfo.provider)
-                            }
-                        }
-                    }
-                }
-                if (!success) {
-                    clearWidget(appWidgetId)
-                    if (Util.isAmazonDev(this)) {
-                        addHomeStatus(wrap)
-                        return
-                    }
-                    // clock
-                    wrap.addView(LayoutInflater.from(this).inflate(R.layout.clock, wrap, false))
-                    // settings
-                    val settingsVG: ViewGroup? =
-                        findViewById<View>(R.id.settings) as LinearLayout?
-                    settingsVG?.let { group ->
-                        val sel = findViewById<ImageView>(R.id.settings_selection_circle)
-                        sel?.setColorFilter(
-                            RowPreferences.getFrameColor(this),
-                            PorterDuff.Mode.SRC_ATOP
-                        )
-                        val icon = findViewById<ImageView>(R.id.settings_icon)
-                        group.setOnClickListener {
-                            startSettings()
-                        }
-                        group.setOnFocusChangeListener { _, hasFocus ->
-                            if (hasFocus) {
-                                sel?.alpha = 1.0f
-                                icon?.clearAnimation()
-                                icon?.alpha = 1.0f
-                            } else {
-                                //sel?.alpha = 0.0f
-                                sel?.animate()?.apply {
-                                    interpolator = LinearInterpolator()
-                                    duration = 500
-                                    alpha(0.0f)
-                                    start()
-                                }
-                                icon?.alpha = 1.0f
-                                icon?.breath()
-                            }
-                        }
-                        sel?.alpha = 0.0f
-                        icon?.alpha = 0.0f
-                        icon?.animate()?.apply {
-                            interpolator = LinearInterpolator()
-                            duration = 500
-                            alpha(1.0f)
-                            start()
-                        }
-                        icon?.breath()
-                    }
-                    // weather widget update
-                    initializeWeather()
-                    return
-                }
-                return
-            }
-            val parent = mAppWidgetHostView!!.parent as ViewGroup
-            if (parent !== wrap) {
-                parent.removeView(mAppWidgetHostView)
-                wrap.removeAllViews()
-                wrap.addView(mAppWidgetHostView)
-            }
+    private fun bindHomeStatus() {
+        val wrapper = findViewById<ViewGroup>(R.id.widget_wrapper)
+        val status = wrapper.findViewById<View>(R.id.home_status)
+        if (status == null) {
+            addHomeStatus(wrapper)
+        } else {
+            homeConnectionStatus?.bind(status)
+            initializeWeather()
         }
     }
 
@@ -1365,22 +1185,9 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
     }
 
     private fun startSettings() {
-        if (applicationContext.resources.getBoolean(R.bool.full_screen_settings_enabled)) {
-            val intent = Intent(this@MainActivity, LegacyHomeScreenSettingsActivity::class.java)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            startActivity(intent)
-        } else if (applicationContext.resources.getBoolean(R.bool.side_panel_settings_enabled)) {
-            val intent = Intent(this@MainActivity, SettingsActivity::class.java)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            startActivity(intent)
-        }
-    }
-
-    private fun clearWidget(appWidgetId: Int) {
-        if (appWidgetId != 0) {
-            mAppWidgetHost?.deleteAppWidgetId(appWidgetId)
-        }
-        Util.clearWidget(this)
+        val intent = Intent(this, SettingsActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(intent)
     }
 
     val editModeWallpaper: View
@@ -1577,5 +1384,4 @@ class MainActivity : AppCompatActivity(), OnEditModeChangedListener,
         }
         return false
     }
-
 }

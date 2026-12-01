@@ -2,7 +2,6 @@ package com.amazon.tv.leanbacklauncher
 
 import android.content.Context
 import androidx.preference.PreferenceManager
-import com.amazon.tv.leanbacklauncher.util.Util
 
 internal object HomeAppearance {
     const val SHOW_WIFI = "home_show_wifi"
@@ -19,7 +18,6 @@ internal object HomeAppearance {
     enum class AppShape { CIRCLE, ROUNDED, ORIGINAL }
 
     fun appShape(context: Context): AppShape {
-        if (!Util.isAmazonDev(context)) return AppShape.ORIGINAL
         return when (PreferenceManager.getDefaultSharedPreferences(context).getString(APP_SHAPE, "circle")) {
             "circle" -> AppShape.CIRCLE
             "rounded" -> AppShape.ROUNDED
@@ -34,6 +32,6 @@ internal object HomeAppearance {
     }
 
     fun hasRoundedRecommendations(context: Context): Boolean =
-        Util.isAmazonDev(context) && PreferenceManager.getDefaultSharedPreferences(context)
+        PreferenceManager.getDefaultSharedPreferences(context)
             .getString(RECOMMENDATION_SHAPE, "rounded") == "rounded"
 }
