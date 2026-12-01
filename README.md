@@ -37,7 +37,7 @@ The **pencil** opens launcher settings; the **gear** opens device settings. Conf
 
 **Only tested on:** Amazon Fire TV Stick 4K, first generation (`mantis` / `AFTMM`), Fire OS 6 / Android 7.1.2.
 
-The APK's minimum is Android 5.1 / API 22. Other devices are untested; the modern navigation is currently enabled on Amazon devices.
+The APK requires Android 5.1 / API 22 or newer and uses the same modern interface on all devices. Other Android TV devices are untested; available settings and content sources depend on the device and installed apps.
 
 ## Installation
 
@@ -64,6 +64,6 @@ The Gradle wrapper is included. Configure `ANDROID_HOME` or an untracked `local.
 
 ## Credits
 
-Thanks to [tsynik/LeanbackLauncher](https://github.com/tsynik/LeanbackLauncher) and its earlier contributors, AndroidX Leanback, Jellyfin, Open-Meteo and the other dependencies used here.
+Thanks to [tsynik/LeanbackLauncher](https://github.com/tsynik/LeanbackLauncher) and its earlier contributors, AndroidX Leanback, Jellyfin, Open-Meteo and the other dependencies used here. The separate Fire TV setup scripts build on [Neolo's Mantis guide](https://xdaforums.com/t/root-guide-mantis-aftmm-ns6711-temporary-root-wolf-launcher-reversible-debloat.4802548/) and [Delitants/firetv-mantis-standalone](https://github.com/Delitants/firetv-mantis-standalone).
 
 Font and Material Symbols licenses are included in [`app/src/main/assets/third_party`](app/src/main/assets/third_party). Inherited source notices remain in place; no new blanket license is asserted for upstream code. App logos, streaming artwork and trademarks belong to their respective owners.
